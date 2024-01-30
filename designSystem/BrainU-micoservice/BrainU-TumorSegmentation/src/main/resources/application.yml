@@ -1,0 +1,42 @@
+spring:
+  servlet:
+    multipart:
+      max-file-size: 1GB
+      max-request-size: 1GB
+  datasource:
+    type: com.alibaba.druid.pool.DruidDataSource
+    driverClassName: com.mysql.cj.jdbc.Driver
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+  redis:
+    host: ${SPRING_REDIS_HOST}
+    port: 6379
+    password: ${SPRING_REDIS_PASSWORD}
+    database: 10
+    client-type: jedis
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_SERVER_ADDR}
+  main:
+    allow-bean-definition-overriding: true
+
+server:
+  port: 8000
+
+minio:
+  endpoint: ${MINIO_ENDPOINT}
+  # minio登录用户名
+  userName: ${MINIO_USER_NAME}
+  # minio登录密码
+  password: ${MINIO_PASSWORD}
+
+mybatis-plus:
+  global-config:
+    db-config:
+      id-type: auto
+
+logging:
+  level:
+    root: info
