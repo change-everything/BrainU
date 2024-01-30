@@ -1,4 +1,6 @@
 spring:
+  profiles:
+    default: local
   servlet:
     multipart:
       max-file-size: 1GB
@@ -12,15 +14,12 @@ spring:
   redis:
     host: ${SPRING_REDIS_HOST}
     port: 6379
-    password: ${SPRING_REDIS_PASSWORD}
-    database: 10
+#    password:
+    database: 0
     client-type: jedis
-  cloud:
-    nacos:
-      discovery:
-        server-addr: ${NACOS_SERVER_ADDR}
   main:
     allow-bean-definition-overriding: true
+    allow-circular-references: true
 
 server:
   port: 8000
