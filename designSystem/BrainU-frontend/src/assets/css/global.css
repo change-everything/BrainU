@@ -1,51 +1,98 @@
+/*
+ * 界面取自读片室：淡蓝是未曝光的片基，纯黑是曝光后的胶片。
+ * 蓝色只用于操作；绿、黄、红只出现在肿瘤区域，不作为界面装饰色。
+ */
 :root {
-    --clinical-primary: #168d8d;
-    --clinical-primary-dark: #0c646b;
-    --clinical-text: #1a2b3b;
-    --clinical-muted: #708894;
-    --clinical-border: #dfe8ec;
-    --clinical-surface: #ffffff;
-    --clinical-background: #f3f7f9;
+    --ground: #e3ebf2;
+    --blank-film: #c3d5e4;
+    --blank-film-line: #9db6ca;
+    --sheet: #ffffff;
+    --line: #c9d5e0;
+    --ink: #17212b;
+    --ink-soft: #4a5d6f;
+    --action: #1f5fc4;
+    --action-deep: #17499a;
+    --action-wash: #e8f0fb;
+    --danger: #b3261e;
+
+    --room: #20272e;
+    --room-raised: #2c353e;
+    --room-line: #435060;
+    --room-ink: #e4eaf0;
+    --room-ink-soft: #a3b1be;
+    --locator: #7fb2ff;
+
+    --film-radius: 10px;
 }
 
-html,
-body,
-#app {
-    padding: 0;
-    margin: 0;
-    height: 100%;
-    width: 100%;
-}
-
-html { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
-body { color: var(--clinical-text); background: var(--clinical-background); -webkit-font-smoothing: antialiased; }
+html, body, #app { height: 100%; margin: 0; padding: 0; }
+html { font-family: "B612", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; font-size: 14px; }
+body { color: var(--ink); background: var(--ground); line-height: 1.6; -webkit-font-smoothing: antialiased; }
 *, *::before, *::after { box-sizing: border-box; }
 button, input, select, textarea { font: inherit; }
+h1, h2, h3, p, dl, dd, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+a { color: var(--action); }
+:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
 
-.clinical-main > div > .el-card,
-.clinical-main > .el-card {
-    border: 1px solid var(--clinical-border);
-    border-radius: 10px;
-    box-shadow: 0 5px 18px rgba(25, 60, 78, .045);
+/* 普通页面：标题行 + 白色工作面 */
+.page { max-width: 1120px; margin: 0 auto; padding: 28px 24px 48px; }
+.page__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
+.page__head h1 { font-size: 24px; line-height: 1.3; font-weight: 700; }
+.page__head p { max-width: 60ch; margin-top: 4px; color: var(--ink-soft); }
+.sheet { background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; }
+
+.state { padding: 48px 24px; text-align: center; color: var(--ink-soft); }
+.state strong { display: block; margin-bottom: 4px; color: var(--ink); font-size: 16px; }
+.state .el-button { margin-top: 16px; }
+
+/* Element UI */
+.el-button { border-radius: 4px; font-weight: 400; color: var(--ink); border-color: var(--line); }
+.el-button:hover, .el-button:focus { color: var(--action); border-color: var(--action); background: var(--action-wash); }
+.el-button--primary { color: #fff; background: var(--action); border-color: var(--action); }
+.el-button--primary:hover, .el-button--primary:focus { color: #fff; background: var(--action-deep); border-color: var(--action-deep); }
+.el-button--primary.is-disabled, .el-button--primary.is-disabled:hover { color: #fff; background: #93acd3; border-color: #93acd3; }
+.el-button--text, .el-button--text:hover, .el-button--text:focus { color: var(--action); background: none; border-color: transparent; }
+.el-button--text:hover { text-decoration: underline; }
+.el-button.is-danger, .el-button.is-danger:hover, .el-button.is-danger:focus { color: var(--danger); }
+.el-button.is-danger:not(.el-button--text):hover { border-color: var(--danger); background: #fcefee; }
+
+.el-input__inner, .el-textarea__inner { color: var(--ink); border-color: var(--line); border-radius: 4px; font-family: inherit; }
+.el-input__inner::placeholder, .el-textarea__inner::placeholder { color: #74879a; }
+.el-input__inner:hover, .el-textarea__inner:hover { border-color: #93a8bb; }
+.el-input__inner:focus, .el-textarea__inner:focus, .el-select .el-input.is-focus .el-input__inner, .el-select .el-input__inner:focus { border-color: var(--action); }
+.el-select-dropdown__item.selected { color: var(--action); }
+.el-form-item__label { color: var(--ink-soft); }
+.el-form--label-top .el-form-item__label { padding-bottom: 4px; line-height: 1.5; }
+.el-form-item__error { color: var(--danger); }
+
+.el-table { color: var(--ink); border-radius: 6px; }
+.el-table th.el-table__cell { color: var(--ink-soft); font-weight: 400; background: #f3f7fa; }
+.el-table td.el-table__cell, .el-table th.el-table__cell.is-leaf { border-color: #dde6ee; }
+.el-table--enable-row-hover .el-table__body tr:hover > td.el-table__cell { background: #f3f7fb; }
+.el-table::before { display: none; }
+
+.el-pagination { font-weight: 400; }
+.el-pagination button, .el-pager li { background: transparent !important; font-weight: 400; }
+.el-pager li.active { color: var(--action); font-weight: 700; }
+.el-pager li:hover, .el-pagination button:hover { color: var(--action); }
+
+.el-dialog { border-radius: 6px; max-width: calc(100vw - 32px); }
+.el-dialog__title { font-weight: 700; color: var(--ink); }
+.el-dialog__headerbtn:hover .el-dialog__close, .el-dialog__headerbtn:focus .el-dialog__close { color: var(--action); }
+.el-dropdown-menu__item:focus, .el-dropdown-menu__item:not(.is-disabled):hover { color: var(--action); background: var(--action-wash); }
+.el-message { min-width: 0; border-radius: 4px; }
+.el-message--success { background: var(--sheet); border-color: var(--line); box-shadow: 0 4px 16px rgba(24, 40, 56, .14); }
+.el-message--success .el-message__content { color: var(--ink); }
+.el-message--success .el-icon-success { color: var(--action); }
+.el-slider__bar, .el-switch.is-checked .el-switch__core { background-color: var(--action); border-color: var(--action); }
+.el-slider__button { border-color: var(--action); }
+
+@media (max-width: 720px) {
+    .page { padding: 20px 16px 40px; }
+    .page__head { flex-direction: column; align-items: flex-start; gap: 12px; }
 }
 
-.clinical-main .el-button--primary {
-    background: var(--clinical-primary);
-    border-color: var(--clinical-primary);
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
-
-.clinical-main .el-button--primary:hover,
-.clinical-main .el-button--primary:focus {
-    background: #1aa1a0;
-    border-color: #1aa1a0;
-}
-
-.clinical-main .el-table th {
-    color: #607986;
-    background: #f6f9fa;
-    font-size: 12px;
-    font-weight: 600;
-}
-
-.clinical-main .el-table td { color: #304753; }
-.clinical-main .el-pagination.is-background .el-pager li:not(.disabled).active { background: var(--clinical-primary); }

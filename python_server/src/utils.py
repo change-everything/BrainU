@@ -2,7 +2,6 @@
 
 import SimpleITK as sitk
 import numpy as np
-import scipy.misc
 import torch
 import os
 import torch.nn.functional as F
@@ -25,12 +24,15 @@ def load_mha_as_array(img_name):
     return nda
 
 
-def save_array_as_mha(volume, img_name):
+def save_array_as_mha(volume, img_name, reference=None):
     """
     save the numpy array of brain mha image
     :param img_name: absolute directory of 3D mha images
+    :param reference: mha whose spacing, origin and direction are copied, so both overlap in other viewers
     """
     out = sitk.GetImageFromArray(volume)
+    if reference is not None:
+        out.CopyInformation(sitk.ReadImage(reference))
     sitk.WriteImage(out, img_name)
 
 

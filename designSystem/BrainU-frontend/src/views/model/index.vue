@@ -1,183 +1,127 @@
 <template>
-    <div style="height: 100%;">
-        <el-card>
-            <el-form :inline="true" class="demo-form-inline" :model="queryParams">
-                <el-form-item label="模型名">
-                    <el-input v-model="queryParams.modelName" placeholder="模型名" clearable></el-input>
-                </el-form-item>
-                <el-form-item>
-                    <el-button type="primary" @click="query">查询</el-button>
-                </el-form-item>
-            </el-form>
-        </el-card>
+  <div class="page">
+    <header class="page__head">
+      <div><h1>模型</h1><p>开始分割时可选的模型。这里登记权重文件在推理服务器上的位置，不上传文件。</p></div>
+      <el-button type="primary" @click="edit({})">添加模型</el-button>
+    </header>
 
-        <el-card style="height: auto;">
-            <div>
-                <el-button type="primary" plain size="small" @click="handleSave">添加</el-button>
-            </div>
-            <br>
-            <el-table :data="tableData" border style="width: 100%">
-                <div slot="empty" style="text-align: left;">
-                    <el-empty description="暂无数据" />
-                </div>
-                <el-table-column type="index" width="50">
-                </el-table-column>
-                <el-table-column prop="modelName" label="模型名" align="center">
-                </el-table-column>
-                <el-table-column prop="modelPath" label="模型路径" align="center">
-                </el-table-column>
-                <el-table-column prop="modelDescribe" label="模型描述" align="center">
-                </el-table-column>
-                <el-table-column label="操作" width="150" align="center">
-                    <template slot-scope="scope">
-                        <el-button @click="handlePreview(scope.row)" type="text" size="small">查看</el-button>
-                        <el-button @click="handleUpdate(scope.row)" type="text" size="small">修改</el-button>
-                        <el-button @click="handleDelete(scope.row)" type="text" size="small">删除</el-button>
-                    </template>
-                </el-table-column>
-            </el-table>
-        </el-card>
-
-        <div>
-            <el-pagination background @size-change="handleSizeChange" @current-change="handleCurrentChange"
-                :current-page=pageNum :page-sizes="[5, 10, 15, 20]" :page-size=pageSize
-                layout="total,->, sizes, prev, pager, next, jumper" :total=total>
-            </el-pagination>
-        </div>
-
-        <el-dialog :title="title" :visible.sync="dialogFormVisible">
-            <el-form :model="detailData">
-                <el-form-item label="模型名" label-width="120px">
-                    <el-input v-model="detailData.modelName" autocomplete="off" :disabled="isPreview"></el-input>
-                </el-form-item>
-                <el-form-item label="模型路径" label-width="120px">
-                    <el-input v-model="detailData.modelPath" autocomplete="off" :disabled="isPreview"></el-input>
-                </el-form-item>
-                <el-form-item label="模型描述" label-width="120px">
-                    <el-input type="textarea" v-model="detailData.modelDescribe" autocomplete="off"
-                        :disabled="isPreview"></el-input>
-                </el-form-item>
-            </el-form>
-            <span slot="footer" class="dialog-footer" v-if="!isPreview">
-                <el-button @click="dialogFormVisible = false">取 消</el-button>
-                <el-button type="primary" @click="doSaveOrUpdate">确 定</el-button>
-            </span>
-        </el-dialog>
+    <div v-loading="loading" class="sheet">
+      <div v-if="error" class="state"><strong>模型没有读取出来</strong>{{ error }}<br><el-button @click="load">重新读取</el-button></div>
+      <div v-else-if="!loading && !rows.length" class="state"><strong>还没有模型</strong>添加一个模型后才能开始分割</div>
+      <ul v-else class="models">
+        <li v-for="row in rows" :key="row.id">
+          <div><h2>{{ row.modelName }}</h2><p>{{ row.modelDescribe || '没有填写说明' }}</p><code>{{ row.modelPath }}</code></div>
+          <div class="models__actions">
+            <el-button type="text" @click="edit(row)">修改</el-button>
+            <el-button type="text" class="is-danger" @click="remove(row)">删除</el-button>
+          </div>
+        </li>
+      </ul>
     </div>
+    <el-pagination v-if="total > pageSize" small layout="prev, pager, next" :current-page.sync="pageNum" :page-size="pageSize" :total="total" @current-change="load" />
+
+    <el-dialog :title="draft.id ? '修改模型' : '添加模型'" :visible.sync="editing" width="520px" @closed="$refs.form.clearValidate()">
+      <el-form ref="form" :model="draft" :rules="rules" label-position="top" @submit.native.prevent>
+        <el-form-item label="名称" prop="modelName">
+          <el-input v-model.trim="draft.modelName" maxlength="100" />
+          <p class="models__hint">名称决定网络结构：正好是“U-Net模型”时按普通 U-Net 加载，其他名称都按多模态 U-Net 加载。</p>
+        </el-form-item>
+        <el-form-item label="权重文件路径" prop="modelPath"><el-input v-model.trim="draft.modelPath" placeholder="/opt/brainu/models/best_epoch.pth" /></el-form-item>
+        <el-form-item label="说明" prop="modelDescribe"><el-input v-model="draft.modelDescribe" type="textarea" :rows="3" maxlength="1000" /></el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="editing = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="save">{{ draft.id ? '保存修改' : '添加模型' }}</el-button>
+      </template>
+    </el-dialog>
+  </div>
 </template>
+
 <script>
-import { listModelPage, saveModel, deleteModel } from '@/api/modelInfo';
+import { deleteModel, listModelPage, saveModel } from '@/api/modelInfo'
+
 export default {
-    name: '',
-    components: {
-
-    },
-    mixins: [],
-    props: {
-
-    },
-    data() {
-        return {
-            dialogFormVisible: false,
-            detailData: {},
-            tableData: [],
-            queryParams: {
-                modelName: ''
-            },
-            pageNum: 1,
-            pageSize: 5,
-            total: 0,
-            isPreview: true,
-            title: ''
-        }
-    },
-    computed: {
-
-    },
-    watch: {
-
-    },
-    mounted() {
-        this.getList();
-    },
-    methods: {
-        getList() {
-            let param = this.queryParams;
-            let pagesize = this.pageSize;
-            let pageNum = this.pageNum;
-            listModelPage(pageNum, pagesize, param).then(res => {
-                this.tableData = res.data.data.records;
-                this.total = res.data.data.total;
-            })
-        },
-        handlePreview(row) {
-            console.log(row)
-            this.detailData = row;
-            this.dialogFormVisible = true;
-        },
-        query() {
-            this.getList();
-        },
-        handleSizeChange(val) {
-            this.pageSize = val;
-            this.getList();
-        },
-        handleCurrentChange(val) {
-            this.pageNum = val;
-            this.getList();
-        },
-        handleSave() {
-            this.title = '新增模型';
-            this.detailData = {}
-            this.dialogFormVisible = true;
-            this.isPreview = false;
-        },
-        handleUpdate(row) {
-            this.detailData = JSON.parse(JSON.stringify(row));
-            this.dialogTitle = '修改模型'
-            this.isPreview = false;
-            this.dialogFormVisible = true;
-        },
-        handleDelete(row) {
-            this.$confirm('此操作将永久删除该患者信息, 是否继续?', '提示', {
-                confirmButtonText: '确定',
-                cancelButtonText: '取消',
-                type: 'warning'
-            }).then(() => {
-                deleteModel(row.id).then(res => {
-                    if (res.data.code === 0) {
-                        this.$message({
-                            showClose: true,
-                            message: '删除成功',
-                            type: 'success'
-                        });
-                        this.getList();
-                    }
-                })
-            }).catch(() => {
-                this.$message({
-                    type: 'info',
-                    message: '已取消删除'
-                });
-            });
-        },
-
-        doSaveOrUpdate() {
-            console.log(this.detailData);
-            saveModel(this.detailData).then(res => {
-                if (res.data.code === 0) {
-                    this.$message({
-                        showClose: true,
-                        message: '操作成功',
-                        type: 'success'
-                    });
-                    this.dialogFormVisible = false
-                    this.getList();
-                }
-            })
-        }
+  name: 'Models',
+  data() {
+    return {
+      rows: [],
+      total: 0,
+      pageNum: 1,
+      pageSize: 10,
+      loading: false,
+      error: '',
+      editing: false,
+      saving: false,
+      draft: {},
+      rules: {
+        modelName: [{ required: true, message: '请输入模型名称', trigger: 'blur' }],
+        modelPath: [
+          { required: true, message: '请输入权重文件路径', trigger: 'blur' },
+          { pattern: /^(\/|[A-Za-z]:[\\/])/, message: '请填写推理服务器上的绝对路径', trigger: 'blur' }
+        ]
+      }
     }
-};
+  },
+  created() { this.load() },
+  methods: {
+    async load() {
+      this.loading = true
+      this.error = ''
+      try {
+        const page = await listModelPage(this.pageNum, this.pageSize)
+        this.rows = page.records
+        this.total = page.total
+      } catch (error) {
+        this.error = error.message
+      } finally {
+        this.loading = false
+      }
+    },
+    edit(row) {
+      this.draft = { modelName: '', modelPath: '', modelDescribe: '', ...row }
+      this.editing = true
+    },
+    async save() {
+      if (!await this.$refs.form.validate().catch(() => false)) return
+      this.saving = true
+      try {
+        await saveModel(this.draft)
+        this.$message.success(this.draft.id ? '修改已保存' : '模型已添加')
+        this.editing = false
+        this.load()
+      } catch (error) {
+        this.$message.error('没有保存：' + error.message)
+      } finally {
+        this.saving = false
+      }
+    },
+    async remove(row) {
+      try {
+        await this.$confirm(`“${row.modelName}”将不再出现在分割选项里，服务器上的权重文件不受影响。`, '删除模型？', {
+          confirmButtonText: '删除模型', cancelButtonText: '取消', confirmButtonClass: 'is-danger'
+        })
+      } catch (cancelled) {
+        return
+      }
+      try {
+        await deleteModel(row.id)
+        this.$message.success('模型已删除')
+        this.load()
+      } catch (error) {
+        this.$message.error('没有删除：' + error.message)
+      }
+    }
+  }
+}
 </script>
-<style lang='' scoped>
+
+<style lang="scss" scoped>
+.sheet { min-height: 120px; }
+.models li {
+  display: flex; justify-content: space-between; gap: 24px; padding: 18px 24px; & + li { border-top: 1px solid var(--line); }
+  h2 { font-size: 16px; } p { max-width: 70ch; color: var(--ink-soft); }
+  code { display: block; margin-top: 6px; color: var(--ink-soft); font-family: inherit; font-size: 13px; overflow-wrap: anywhere; }
+}
+.models__actions { flex: none; }
+.models__hint { margin-top: 6px; color: var(--ink-soft); font-size: 13px; line-height: 1.6; }
 </style>

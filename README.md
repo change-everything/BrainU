@@ -102,7 +102,7 @@
 
 ## 系统搭建与部署
 
-以下流程根据当前仓库代码整理。推荐优先部署 `designSystem/BrainU-backend` 聚合后端；`designSystem/BrainU-micoservice` 属于早期微服务拆分版本，首次搭建不建议使用。
+以下流程根据当前仓库代码整理。后端是 `designSystem/BrainU-backend`，推理服务是 `python_server`，前端是 `designSystem/BrainU-frontend`。
 
 > [!WARNING]
 > 本项目用于教学、科研和工程验证，未经过医疗器械认证，不能直接用于临床诊断或治疗决策。
@@ -116,48 +116,30 @@
 以下文件曾包含明文连接信息：
 
 - `designSystem/BrainU-backend/src/main/resources/application.yml`
-- `designSystem/BrainU-micoservice/**/application.yml`
-- `designSystem/BrainU-micoservice/**/bootstrap.properties`
-- `python_server/test/saveoss.py`
+- `python_server/test/saveoss.py`（现在改为读取环境变量，旧凭据仍在 Git 历史中）
+- 已删除的微服务版本（配置仍在 Git 历史中，包括 Nacos）
 
 即使这些凭据已经不可用，也应在数据库、Redis、MinIO 和 Nacos 侧执行轮换。不要只修改 Git 最新提交；凭据仍可能存在于 Git 历史中。
 
-### 2. 统一 MinIO 桶名
+### 2. Java 和 Python 使用同一个 MinIO
 
-聚合后端在 `Constants.java` 中使用桶名：
+Python 上传切片，Java 生成访问地址，两端必须连接同一个 MinIO。桶名固定为 `brainu`，分别写在 `Constants.java` 和 `saveoss.py` 中，修改时要一起改。
 
-```text
-brainu
+Python 从环境变量读取连接信息，变量名与 Spring Boot 覆盖 `minio` 配置时相同，两个服务可以共用一份配置：
+
+```bash
+MINIO_ENDPOINT=http://127.0.0.1:9000
+MINIO_USER_NAME=brainu-admin
+MINIO_PASSWORD=replace-with-a-strong-password
 ```
 
-Python 的 `saveoss.py` 旧代码使用了另一个桶名。部署时必须将 Python 中所有 `bucket_name` 统一为 `brainu`，或者同时修改 Java 常量和初始化命令，确保两端完全一致。否则 Python 上传成功后，Java 会从另一个桶生成 URL，页面将无法显示切片。
+`MINIO_ENDPOINT` 不能带路径，例如 `https://example.com/minio` 无法使用。浏览器也会直接访问这个地址读取切片，因此它必须能从医生的电脑访问。
 
-### 3. 修改 Python MinIO 配置
+### 3. 上传目录
 
-`python_server/test/saveoss.py` 当前直接写入 MinIO endpoint、access key 和 secret key。生产环境至少应改为读取环境变量，例如：
+MRI 文件保存在 `brainu.upload-dir` 指定的目录，默认是后端启动目录下的 `uploads`。生产环境用环境变量 `BRAINU_UPLOAD_DIR` 改为固定路径，例如 `/var/lib/brainu/uploads`。Python 进程需要能读写同一个目录，分割结果 `result.mha` 也会写在里面。
 
-```python
-endpoint = os.environ["BRAINU_MINIO_ENDPOINT"]
-access_key = os.environ["BRAINU_MINIO_ACCESS_KEY"]
-secret_key = os.environ["BRAINU_MINIO_SECRET_KEY"]
-```
-
-当前仓库尚未完成这一重构，因此仅设置环境变量不会自动生效；必须先修改 Python 代码。
-
-### 4. 修正上传暂存目录
-
-`SegmentServiceImpl.folderUpload` 当前使用 `System.getProperty("user.dir")` 拼接文件路径，并对完整文件路径调用 `mkdirs()`。在不同操作系统或工作目录下可能产生错误路径。
-
-生产部署前建议将上传目录改为配置项，例如：
-
-```yaml
-brainu:
-  upload-dir: /var/lib/brainu/uploads
-```
-
-并使用 `Paths.get(uploadDir, fileId, originalFilename)` 创建父目录。Java 与 Python 必须能够访问同一份上传文件。
-
-### 5. Python HTTP 服务与 Java 默认同机运行
+### 4. Python HTTP 服务与 Java 默认同机运行
 
 Python 现在通过 HTTP 提供 `POST /segment`，Java 默认调用：
 
@@ -171,23 +153,30 @@ http://127.0.0.1:50007
 - 只在可信内网暴露 Python HTTP 端口。
 - 根据推理耗时设置 HTTP 读取超时、失败重试和任务状态。
 
-### 6. 当前 Python 推理流程默认需要 CUDA
+### 5. GPU 不是必需的
 
-`python_server/server.py` 会在 CUDA 可用时设置 GPU，否则自动回退到 CPU。CPU 可以运行，但完整体数据推理会明显变慢；模型权重也必须兼容当前设备和网络结构。
+`python_server/server.py` 在 CUDA 可用时使用 GPU，否则使用 CPU。CPU 可以运行，但处理一个完整病例明显更慢。权重在 GPU 上用 `DataParallel` 训练时保存的 `module.` 前缀会自动处理，两种设备可以使用同一份权重。
 
-### 7. 输入数据不是任意 MRI 文件
+### 6. 输入数据不是任意 MRI 文件
 
-当前 `DataLoaderSelf` 按文件名识别数据，病例目录至少需要包含：
+程序按文件名识别模态，区分大小写。病例文件夹需要包含以下四个文件，尺寸为 240 × 240 × 155：
 
 ```text
 Case001_Flair.mha
 Case001_T1.mha
 Case001_T1c.mha
 Case001_T2.mha
-Case001_OT.mha
 ```
 
-代码通过 `Flair`、`T1`、`T2` 和 `OT.` 等字符串匹配文件，文件名和大小写必须符合规则。当前评估式推理仍依赖 OT 标签；如需处理真实临床无标签数据，应将数据加载和评价逻辑拆开。
+`Case001_OT.mha` 是医生标注，可以没有。有标注时，Python 日志会记录整个肿瘤区域的 Dice，不影响分割结果。
+
+切片中的颜色固定对应分割标签：
+
+| 标签 | 含义 | 颜色 |
+| --- | --- | --- |
+| 1 | 坏死 | 红 |
+| 2 | 水肿 | 绿 |
+| 3、4 | 非增强肿瘤、增强肿瘤 | 黄 |
 
 ## 本地开发环境搭建
 
@@ -199,7 +188,7 @@ Case001_OT.mha
 | --- | --- | --- |
 | Git | 2.40+ | 拉取代码 |
 | JDK | 8 | `pom.xml` 的目标版本 |
-| Maven | 3.8+ | 聚合后端没有提交 Maven Wrapper |
+| Maven | 3.8+ | 仓库没有提交 Maven Wrapper |
 | Node.js | 16 LTS | Vue CLI 4 与旧依赖在 Node 22/24 下可能不兼容 |
 | npm | 8+ | 前端依赖安装 |
 | Python | 3.8 或 3.9 | 与仓库缓存及旧版科学计算依赖更接近 |
@@ -365,7 +354,7 @@ mc anonymous set none local/brainu
 
 桶无需公开。前端通过 Java 后端生成的预签名 URL 读取切片。
 
-### 6. 配置聚合后端
+### 6. 配置后端
 
 推荐新建以下文件，避免修改和提交默认配置：
 
@@ -398,6 +387,7 @@ minio:
   password: replace-with-a-strong-password
 
 brainu:
+  upload-dir: uploads
   ai:
     base-url: http://127.0.0.1:50007
     connect-timeout: 5000
@@ -441,12 +431,10 @@ pip install -r requirements.txt
 pip freeze > requirements.lock.txt
 ```
 
-然后完成以下代码配置：
+然后确认以下配置：
 
-1. 将 `saveoss.py` 的 MinIO endpoint 和凭据改成当前环境。
-2. 将所有切片上传桶名统一为 `brainu`。
-3. 确保数据库 `model_info.model_path` 指向实际 `.pth` 权重。
-4. 确保 GPU 机器上的 PyTorch 能识别 CUDA：
+1. 数据库 `model_info.model_path` 指向实际的 `.pth` 权重。
+2. GPU 机器上的 PyTorch 能识别 CUDA：
 
 ```bash
 python -c "import torch; print(torch.__version__); print(torch.cuda.is_available())"
@@ -457,6 +445,9 @@ python -c "import torch; print(torch.__version__); print(torch.cuda.is_available
 ```bash
 cd python_server
 source .venv/bin/activate
+export MINIO_ENDPOINT=http://127.0.0.1:9000
+export MINIO_USER_NAME=brainu-admin
+export MINIO_PASSWORD='replace-with-a-strong-password'
 python server.py
 ```
 
@@ -496,31 +487,14 @@ curl -X POST 'http://127.0.0.1:8000/api/auth/login' \
 
 ### 9. 配置并启动前端
 
-当前 `vue.config.js` 的开发代理指向已有远程地址。本地联调时，建议将代理调整为：
-
-```js
-module.exports = {
-  devServer: {
-    host: '0.0.0.0',
-    port: 28088,
-    proxy: {
-      '/api': {
-        target: 'http://127.0.0.1:8000',
-        changeOrigin: true
-      }
-    }
-  }
-}
-```
-
-这里不要再删除 `/api`，因为聚合后端自身配置了 `/api` context path。
+开发代理默认指向已有的远程地址。联调本机后端时，用环境变量 `BRAINU_API` 指定地址，不需要修改 `vue.config.js`。
 
 安装依赖并启动：
 
 ```bash
 cd designSystem/BrainU-frontend
 npm install
-npm run serve
+BRAINU_API=http://127.0.0.1:8000/api npm run serve
 ```
 
 访问：
@@ -549,14 +523,14 @@ Vue Dev Server :28088
 
 ### 11. 本地功能验收
 
-1. 登录后能进入临床工作台。
+1. 登录后能进入病例页。
 2. 医生管理页面能读取初始化医生。
 3. 模型管理页面能读取模型记录。
 4. 上传符合命名要求的 MRI 病例目录。
-5. 待诊断页面出现新病例。
+5. “待分割”列表最前面出现新病例。
 6. 选择模型执行分割，Python 终端出现推理日志。
 7. MinIO `brainu` 桶出现 `resultEnv/...` 对象。
-8. 病例变为已诊断状态。
+8. 病例移到“已分割”，页面显示分割后的影像。
 9. 打开影像工作站，仅加载当前帧及相邻帧，而非一次请求全部切片图片。
 10. 关闭并反复打开查看器，浏览器内存和 GPU 上下文不持续增长。
 
@@ -599,6 +573,7 @@ SPRING_REDIS_DATABASE=10
 MINIO_ENDPOINT=https://minio.example.com
 MINIO_USER_NAME=brainu-app
 MINIO_PASSWORD=replace-me
+BRAINU_UPLOAD_DIR=/var/lib/brainu/uploads
 BRAINU_AI_BASE_URL=http://127.0.0.1:50007
 BRAINU_AI_CONNECT_TIMEOUT=5000
 BRAINU_AI_READ_TIMEOUT=1800000
@@ -662,7 +637,7 @@ sudo rsync -a --delete dist/ /opt/brainu/frontend/
 
 ### 5. Python systemd 服务
 
-先确保 Python 代码已完成 MinIO 配置改造，并且模型、上传目录可访问。
+先在 `/etc/brainu/python.env` 中写入 `MINIO_ENDPOINT`、`MINIO_USER_NAME`、`MINIO_PASSWORD`，与 `backend.env` 保持一致，并确认 `brainu` 用户能读取模型、读写上传目录。
 
 ```ini
 # /etc/systemd/system/brainu-ai.service
@@ -716,8 +691,6 @@ PrivateTmp=true
 [Install]
 WantedBy=multi-user.target
 ```
-
-当前上传代码使用 Java working directory 生成暂存路径。启用此服务前，必须先完成“上传暂存目录”改造，不能仅依赖上面的 `WorkingDirectory`。
 
 加载并启动：
 
@@ -839,39 +812,6 @@ mysqldump --single-transaction -u brainu -p brainu_db | gzip > brainu_db_$(date 
 mc mirror --overwrite production/brainu /backup/brainu-minio
 ```
 
-## 微服务版本说明
-
-微服务目录中的默认端口：
-
-| 模块 | 端口 | 服务名 |
-| --- | --- | --- |
-| Gateway | 88 | `brainU-gateway` |
-| Auth | 6000 | `brainU-auth` |
-| User | 7000 | `brainU-user` |
-| TumorSegmentation | 8000 | `brainU-tumorSegment` |
-| Model | 9000 | `brainU-model` |
-| Nacos | 8848 | 外部依赖 |
-
-目前需要先处理以下问题：
-
-1. 父 `pom.xml` 的 modules 列表未包含 `BrainU-Auth`，构建全部模块前应补充。
-2. 多个 `application.yml` 和 `bootstrap.properties` 写死了远程地址及凭据。
-3. 各服务需统一数据库、Redis、MinIO 和 Nacos 配置来源。
-4. Gateway 端口为 88，前端生产 `/api` 路由需要相应调整。
-5. Python HTTP 服务与 Java 之间仍然需要共享 MRI 文件路径。
-
-完成改造后的启动顺序应为：
-
-```text
-MySQL / Redis / MinIO / Nacos
-  → BrainU-User / BrainU-Model / BrainU-Auth
-  → BrainU-TumorSegmentation / Python
-  → BrainU-Gateway
-  → Vue / Nginx
-```
-
-首次部署不建议使用微服务版本。
-
 ## 日常更新与回滚
 
 推荐发布流程：
@@ -907,7 +847,7 @@ sudo systemctl reload nginx
 ### 前端请求 `/api` 返回 404
 
 - 本地代理不要错误删除 `/api`。
-- 聚合后端的 context path 为 `/api`。
+- 后端的 context path 为 `/api`。
 - Nginx `proxy_pass` 应保留原始 URI。
 
 ### 前端可以登录，但其他接口提示认证过期
@@ -919,8 +859,7 @@ sudo systemctl reload nginx
 
 ### 上传失败或目录异常
 
-- 优先检查 `SegmentServiceImpl.folderUpload` 的路径拼接和目录创建逻辑。
-- 检查 Java 进程对上传目录的写权限。
+- 检查 Java 进程对 `brainu.upload-dir` 的写权限和磁盘剩余空间。
 - 检查 Nginx 与 Spring 的 1 GB 上传限制。
 
 ### 点击分割后 Python 接口连接失败
@@ -940,15 +879,14 @@ Connection refused: 127.0.0.1:50007
 - 模型名称必须与网络类型匹配。
 - Windows 路径不能直接用于 Linux 服务器。
 
-### Python 找不到 Flair 或 OT 文件
+### 提示缺少某个模态
 
 - 检查文件命名及大小写。
-- 当前代码要求标签文件名包含 `OT.`。
 - 检查上传目录中是否实际保存了全部模态。
 
 ### 分割成功但页面没有切片
 
-- 检查 Python 与 Java 的 MinIO endpoint、桶名是否一致。
+- 检查 Python 与 Java 的 `MINIO_ENDPOINT` 是否一致。
 - 检查对象路径是否为 `resultEnv/<uuid>/se`、`seFont`、`seSide`。
 - 检查 MinIO endpoint 是否能被浏览器访问。
 - 检查服务器时间，预签名 URL 对时钟偏差敏感。

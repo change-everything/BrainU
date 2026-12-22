@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "brainu-frontend-mock",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "designSystem/BrainU-frontend", "run", "mock"],
+      "port": 28088
+    }
+  ]
+}

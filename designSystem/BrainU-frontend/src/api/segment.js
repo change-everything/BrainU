@@ -1,15 +1,13 @@
 import request from '@/util/request'
 
 
-export function uploadFile(files) {
+export function uploadFile(files, onProgress) {
     return request({
         url: 'tumor/segment/upload',
         method: 'POST',
         data: files,
-        headers: {
-            "Authorization": "Bearer " + new Date().getTime(),
-            "Content-Type": "multipart/form-data"
-        },
+        timeout: 0, // 影像文件较大，不限制上传时间
+        onUploadProgress: event => onProgress && event.total && onProgress(Math.round(event.loaded / event.total * 100))
     })
 }
 
@@ -41,6 +39,7 @@ export function downloadPic(bucketFileName, originalFilename) {
             'bucketFileName': bucketFileName,
             'originalFilename': originalFilename
         },
+        timeout: 0,
         responseType: 'blob'
     })
 }
@@ -49,7 +48,7 @@ export function segment(modelId, patientId) {
     return request({
         url: 'tumor/segment/' + modelId + '/' + patientId,
         method: 'GET',
-        timeout: 1000000
+        timeout: 1800000 // 与后端 brainu.ai.read-timeout 一致
     })
 }
 
@@ -60,6 +59,7 @@ export function downloadTumorFile(patientId) {
         params: {
             'patientId': patientId,
         },
+        timeout: 0,
         responseType: 'blob'
     })
 }
@@ -67,13 +67,6 @@ export function downloadTumorFile(patientId) {
 export function getAllNotify() {
     return request({
         url: '/tumor/notify-info',
-        method: 'GET'
-    })
-}
-
-export function getPicDiffPre() {
-    return request({
-        url: '/tumor/segment/getDiff',
         method: 'GET'
     })
 }

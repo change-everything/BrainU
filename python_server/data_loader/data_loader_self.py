@@ -3,17 +3,64 @@
 # @author: peiYP
 
 import os
-import torch.nn as nn
 import torch
 from torch.utils.data import Dataset
 import numpy as np
-import scipy.misc
 
 from src.utils import *
 
 
-# 定义标签
-modals = ['flair', 't1', 't1c', 't2']
+# 模态顺序，与训练时一致。Multi_Unet 的四个编码器依次对应它们，不能依赖文件的排列顺序
+MODALS = ('Flair', 'T1', 'T1c', 'T2')
+VOLUME_SHAPE = (155, 240, 240)
+
+
+class InputError(Exception):
+    """影像文件不符合要求，message 会显示给医生"""
+
+
+def modal_of(name):
+    """按文件名识别模态，区分大小写"""
+    if 'Flair' in name:
+        return 'Flair'
+    if 'T1c' in name:
+        return 'T1c'
+    if 'T1' in name:
+        return 'T1'
+    if 'T2' in name:
+        return 'T2'
+    if 'OT.' in name:
+        return 'OT'
+    return None
+
+
+def find_files(folder):
+    """
+    :param folder: 病例文件夹
+    :return: {模态: 文件路径}，有标注时包含 OT
+    """
+    found = {}
+    for name in sorted(os.listdir(folder)):
+        modal = modal_of(name) if name.lower().endswith('.mha') else None
+        if modal in found:
+            raise InputError(f'有多个文件都像 {modal}，请只保留同一次扫描的文件后重新导入')
+        if modal:
+            found[modal] = os.path.join(folder, name)
+    missing = [modal for modal in MODALS if modal not in found]
+    if missing:
+        raise InputError('缺少 ' + '、'.join(missing) + ' 影像，请补齐后重新导入')
+    return found
+
+
+def load_volume(modal, path):
+    try:
+        volume = load_mha_as_array(path)
+    except RuntimeError as error:
+        raise InputError(f'{modal} 文件读不出来，可能已损坏') from error
+    if volume.shape != VOLUME_SHAPE:
+        size = ' × '.join(str(n) for n in reversed(volume.shape))
+        raise InputError(f'{modal} 的尺寸是 {size}，目前只支持 240 × 240 × 155')
+    return volume
 
 
 class DataLoaderSelf(Dataset):
@@ -30,6 +77,8 @@ class DataLoaderSelf(Dataset):
         # 图像归一化 移除相同部分 突出个体
         volume = norm_vol(volume)
 
+        if label is None:
+            raise InputError('评估需要标注文件 OT')
         self.freq += self.get_freq(label)
 
         volume = np.transpose(volume, (1, 0, 2, 3))
@@ -62,43 +111,11 @@ class DataLoaderSelf(Dataset):
         :param subject: absolute dir
         :return:
         volume  4D numpy    4 * 155 * 240 * 240
-        label   4D numpy    155 * 240 * 240
+        label   3D numpy    155 * 240 * 240，没有标注文件时为 None
         """
-        # **************** get file ****************
-        # 获取文件夹下所有文件
-        files = os.listdir(subject)  # [XXX.Flair, XXX.T1, XXX.T1c, XXX.T2, XXX.OT]
-        multi_mode_dir = []
-        # 标签路径
-        label_dir = ""
-        for f in files:
-            if f == '.DS_Store':
-                continue
-            if 'Flair' in f or 'T1' in f or 'T2' in f:    # 如果是模态文件就保存在多模态数组中
-                multi_mode_dir.append(f)
-            elif 'OT.' in f:        # 如果是标签，就保存在标签路径
-                label_dir = f
-
-        # ********** load 4 mode images **********
-        multi_mode_imgs = []  # list size :4      item size: 155 * 240 * 240
-        for mod_dir in multi_mode_dir:
-            path = os.path.join(subject, mod_dir)  # absolute directory
-            # 加载mha文件
-            # img = load_mha_as_array(path + '/' + mod_dir + '.mha')
-            img = load_mha_as_array(path)
-            # 加入到list
-            # 合并为单模态
-            multi_mode_imgs.append(img)
-
-        # ********** get label **********
-        # 读OT文件（掩模图）
-        # label_dir = os.path.join(subject, label_dir) + '/' + label_dir + '.mha'
-        label_dir = os.path.join(subject, label_dir)
-        # 加载文件
-        label = load_mha_as_array(label_dir)  #
-
-        # 转化为数组
-        volume = np.asarray(multi_mode_imgs)
-        # 返回单通道图像和标签文件
+        files = find_files(subject)
+        volume = np.asarray([load_volume(modal, files[modal]) for modal in MODALS])
+        label = load_volume('OT', files['OT']) if 'OT' in files else None
         return volume, label
 
     def get_freq(self, label):

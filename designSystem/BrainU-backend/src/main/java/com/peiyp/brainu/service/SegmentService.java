@@ -54,7 +54,7 @@ public interface SegmentService {
     void download(String bucketName, String bucketFileName, String originalFilename, HttpServletResponse response);
 
     /**
-     * 提供feign接口
+     * 列表缩略图，取轴位第 81 层
      * @author PeiYP
      * @since 2023/4/12 15:54
      * @param rootPath
@@ -65,9 +65,4 @@ public interface SegmentService {
     void downloadTumor(String patientId, HttpServletResponse response);
 
     List<String> changePicUrl(String rootPath, String key);
-
-    /**
-     * 获取两张图片的对比图
-     */
-    Map<String, Object> getDiffPic();
 }

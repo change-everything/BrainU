@@ -3,8 +3,10 @@ package com.peiyp.brainu.controller;
 import com.alibaba.fastjson.JSON;
 import com.peiyp.brainu.entity.PatientInfo;
 import com.peiyp.brainu.entity.vo.R;
+import com.peiyp.brainu.exception.SegmentException;
 import com.peiyp.brainu.res.Constants;
 import com.peiyp.brainu.service.SegmentService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -18,6 +20,7 @@ import java.util.Map;
  * @author PeiYP
  * @since 2023年03月16日 17:33
  */
+@Slf4j
 @RestController
 @RequestMapping("/tumor/segment")
 public class SegmentController {
@@ -69,11 +72,13 @@ public class SegmentController {
         segmentService.downloadTumor(patientId, response);
     }
 
-    @GetMapping("/getDiff")
-    public R getDiffPic() {
-        Map<String, Object> map = segmentService.getDiffPic();
-        return R.success().setData(map);
+    /**
+     * 把失败原因返回给页面
+     */
+    @ExceptionHandler(SegmentException.class)
+    public R segmentFailed(SegmentException e) {
+        log.error("影像处理失败", e);
+        return R.error(50001, e.getMessage());
     }
-
 
 }

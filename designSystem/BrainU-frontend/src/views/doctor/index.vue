@@ -1,142 +1,68 @@
 <template>
-    <div style="height: 100%;">
-        <el-card>
-            <el-form :inline="true" class="demo-form-inline" :model="queryParams">
-                <el-form-item label="医生姓名">
-                    <el-input v-model="queryParams.doctorName" placeholder="医生姓名" clearable></el-input>
-                </el-form-item>
-                <el-form-item label="医生工号">
-                    <el-input v-model="queryParams.doctorId" placeholder="医生姓名" clearable></el-input>
-                </el-form-item>
-                <el-form-item label="医生办公室">
-                    <el-input v-model="queryParams.doctorOffice" placeholder="医生办公室" clearable></el-input>
-                </el-form-item>
-                <el-form-item>
-                    <el-button type="primary" @click="query">查询</el-button>
-                </el-form-item>
-            </el-form>
-        </el-card>
+  <div class="page">
+    <header class="page__head">
+      <h1>医生</h1>
+      <form class="filter" @submit.prevent="search">
+        <el-input v-model.trim="query.doctorName" placeholder="姓名" aria-label="姓名" clearable />
+        <el-input v-model.trim="query.doctorId" placeholder="工号" aria-label="工号" inputmode="numeric" clearable />
+        <el-input v-model.trim="query.doctorOffice" placeholder="科室全称" aria-label="科室" clearable />
+        <el-button native-type="submit">查找</el-button>
+      </form>
+    </header>
 
-        <el-card style="height: auto;">
-            <el-table :data="tableData" border style="width: 100%">
-                <div slot="empty" style="text-align: left;">
-                    <el-empty description="暂无数据" />
-                </div>
-                <el-table-column type="index" width="50">
-                </el-table-column>
-                <el-table-column prop="doctorName" label="医生姓名" align="center">
-                </el-table-column>
-                <el-table-column prop="doctorId" label="医生工号" align="center">
-                </el-table-column>
-                <el-table-column prop="doctorPhone" label="医生电话" align="center">
-                </el-table-column>
-                <el-table-column prop="doctorEmail" label="医生邮箱" align="center">
-                </el-table-column>
-                <el-table-column prop="doctorOffice" label="医生办公室" align="center">
-                </el-table-column>
-                <el-table-column prop="status" label="医生状态" align="center">
-                    <template slot-scope="scope">
-                        <el-tag v-if="scope.row.status == 0" type="danger">休</el-tag>
-                        <el-tag v-if="scope.row.status == 1" type="success">班</el-tag>
-                    </template>
-                </el-table-column>
-                <el-table-column label="操作" width="150" align="center">
-                    <template slot-scope="scope">
-                        <el-button @click="handlePreview(scope.row)" type="text" size="small">查看</el-button>
-                    </template>
-                </el-table-column>
-            </el-table>
-        </el-card>
-
-        <div>
-            <el-pagination background @size-change="handleSizeChange" @current-change="handleCurrentChange"
-                :current-page=pageNum :page-sizes="[5, 10, 15, 20]" :page-size=pageSize
-                layout="total,->, sizes, prev, pager, next, jumper" :total=total>
-            </el-pagination>
-        </div>
-
-        <el-dialog title="查看信息" :visible.sync="dialogFormVisible">
-            <el-form :model="detailData">
-                <el-form-item label="医生姓名" label-width="120px">
-                    <el-input v-model="detailData.doctorName" autocomplete="off"></el-input>
-                </el-form-item>
-                <el-form-item label="医生工号" label-width="120px">
-                    <el-input v-model="detailData.doctorId" autocomplete="off"></el-input>
-                </el-form-item>
-                <el-form-item label="医生电话" label-width="120px">
-                    <el-input type="textarea" v-model="detailData.doctorPhone" autocomplete="off"></el-input>
-                </el-form-item>
-                <el-form-item label="医生邮箱" label-width="120px">
-                    <el-input type="textarea" v-model="detailData.doctorEmail" autocomplete="off"></el-input>
-                </el-form-item>
-                <el-form-item label="医生办公室" label-width="120px">
-                    <el-input type="textarea" v-model="detailData.doctorOffice" autocomplete="off"></el-input>
-                </el-form-item>
-            </el-form>
-        </el-dialog>
+    <div v-loading="loading" class="sheet">
+      <div v-if="error" class="state"><strong>医生名单没有读取出来</strong>{{ error }}<br><el-button @click="load">重新读取</el-button></div>
+      <el-table v-else :data="rows">
+        <template #empty>没有符合条件的医生</template>
+        <el-table-column prop="doctorName" label="姓名" min-width="110" />
+        <el-table-column prop="doctorId" label="工号" min-width="100" />
+        <el-table-column prop="doctorOffice" label="科室" min-width="120" />
+        <el-table-column prop="doctorPhone" label="电话" min-width="140" />
+        <el-table-column prop="doctorEmail" label="邮箱" min-width="200" />
+        <el-table-column label="状态" min-width="90"><template #default="{ row }">{{ row.status === 1 ? '在岗' : '休息' }}</template></el-table-column>
+      </el-table>
     </div>
+    <el-pagination v-if="total > pageSize" small layout="prev, pager, next" :current-page.sync="pageNum" :page-size="pageSize" :total="total" @current-change="load" />
+  </div>
 </template>
+
 <script>
-import { listDoctorPage } from '@/api/doctor';
+import { listDoctorPage } from '@/api/doctor'
+
 export default {
-    name: '',
-    components: {
-
+  name: 'Doctors',
+  data() {
+    return { rows: [], total: 0, pageNum: 1, pageSize: 10, loading: false, error: '', query: { doctorName: '', doctorId: '', doctorOffice: '' } }
+  },
+  created() { this.load() },
+  methods: {
+    search() {
+      if (this.query.doctorId && !/^\d+$/.test(this.query.doctorId)) {
+        this.$message.warning('工号只包含数字')
+        return
+      }
+      this.pageNum = 1
+      this.load()
     },
-    mixins: [],
-    props: {
-
-    },
-    data() {
-        return {
-            dialogFormVisible: false,
-            detailData: {},
-            tableData: [],
-            queryParams: {
-                modelName: ''
-            },
-            pageNum: 1,
-            pageSize: 5,
-            total: 0,
-        }
-    },
-    computed: {
-
-    },
-    watch: {
-
-    },
-    mounted() {
-        this.getList();
-    },
-    methods: {
-        getList() {
-            let param = this.queryParams;
-            let pagesize = this.pageSize;
-            let pageNum = this.pageNum;
-            listDoctorPage(pageNum, pagesize, param).then(res => {
-                this.tableData = res.data.data.records;
-                this.total = res.data.data.total;
-            })
-        },
-        handlePreview(row) {
-            console.log(row)
-            this.detailData = row;
-            this.dialogFormVisible = true;
-        },
-        query() {
-            this.getList();
-        },
-        handleSizeChange(val) {
-            this.pageSize = val;
-            this.getList();
-        },
-        handleCurrentChange(val) {
-            this.pageNum = val;
-            this.getList();
-        },
+    async load() {
+      this.loading = true
+      this.error = ''
+      try {
+        const page = await listDoctorPage(this.pageNum, this.pageSize, { ...this.query, doctorId: this.query.doctorId || null })
+        this.rows = page.records
+        this.total = page.total
+      } catch (error) {
+        this.error = error.message
+      } finally {
+        this.loading = false
+      }
     }
-};
+  }
+}
 </script>
-<style lang='' scoped>
+
+<style lang="scss" scoped>
+.filter { display: flex; gap: 8px; .el-input { width: 140px; } }
+.sheet { min-height: 120px; }
+@media (max-width: 720px) { .filter { flex-wrap: wrap; } }
 </style>

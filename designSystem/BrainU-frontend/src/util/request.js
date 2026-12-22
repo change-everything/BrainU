@@ -1,54 +1,50 @@
 import axios from 'axios'
-import VueCookie from 'vue-cookies';
+import router from '@/router'
 import { getToken, removeToken } from '@/util/auth'
 
-axios.defaults.baseURL = '/api'
+const AUTH_EXPIRED = 40001
 
 const service = axios.create({
-    baseURL: "/api",
-    timeout: 5000,
+    baseURL: '/api',
+    timeout: 15000,
     withCredentials: true // 允许携带cookie
-});
-
-
-// 在封装axios的文件中添加拦截器
-// 添加请求拦截器，在请求头中加token
-service.interceptors.request.use(config => {
-    // 判断本地的cookie中是否有token
-    if (VueCookie.isKey('UserToken')) {
-        config.headers.Authorization = "Bearer " + getToken();
-    }
-    return config
-}, error => {
-    return Promise.reject(error)
 })
 
-service.interceptors.response.use(
-    response => {
-        if (response.data.code === 40001) {
-
-            removeToken()
-            // 返回接口返回的错误信息
-            return Promise.reject(response.data);
-        }
-        return response
-    },
-    error => {
-        if (error.response) {
-            switch (error.response.status) {
-                // 返回401，清除token信息并跳转到登录页面
-                case 40001:
-                    removeToken()
-                // router.replace({
-                //     path: '/login',
-                //     //登录成功后跳入浏览的当前页面
-                //     query: { redirect: router.currentRoute.fullPath }
-                // })
-            }
-            // 返回接口返回的错误信息
-            return Promise.reject(error.response.data);
-        }
+service.interceptors.request.use(config => {
+    const token = getToken()
+    if (token) {
+        config.headers.Authorization = 'Bearer ' + token
     }
-);
+    return config
+})
+
+function toLogin() {
+    removeToken()
+    if (router.currentRoute.path !== '/login') {
+        router.push({ path: '/login', query: { redirect: router.currentRoute.fullPath } }).catch(() => {})
+    }
+    return new Error('登录已过期，请重新登录')
+}
+
+function describe(error) {
+    if (error.code === 'ECONNABORTED') return '服务器响应超时，请稍后重试'
+    if (!error.response) return '连不上服务器，请检查网络或后端服务是否启动'
+    const { status } = error.response
+    if (status === 413) return '文件太大，服务器拒绝接收'
+    if (status >= 500) return `服务器处理失败（${status}），请查看后端日志`
+    return `请求失败（${status}）`
+}
+
+// 成功时直接返回业务数据；失败时统一抛出带中文说明的 Error，由页面决定怎么展示
+service.interceptors.response.use(async response => {
+    let body = response.data
+    if (body instanceof Blob) {
+        if (!body.type.includes('json')) return body
+        body = JSON.parse(await body.text())
+    }
+    if (body && body.code === AUTH_EXPIRED) throw toLogin()
+    if (body && body.code !== undefined && body.code !== 0) throw new Error(body.msg || '操作失败')
+    return body && body.code === 0 ? body.data : body
+}, error => Promise.reject(new Error(describe(error))))
 
 export default service

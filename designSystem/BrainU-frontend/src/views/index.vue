@@ -1,108 +1,95 @@
 <template>
-  <div class="clinical-layout">
-    <aside class="clinical-sidebar">
-      <div class="brand">
-        <div class="brand-mark"><span></span><span></span></div>
-        <div>
-          <strong>BrainU</strong>
-          <small>医学影像辅助诊断平台</small>
-        </div>
-      </div>
+  <div class="shell">
+    <header class="shell__bar">
+      <router-link to="/cases" class="shell__brand"><brand-mark /><span>BrainU</span></router-link>
+      <nav class="shell__nav" aria-label="主导航">
+        <router-link v-for="item in nav" :key="item.path" :to="item.path">{{ item.name }}</router-link>
+      </nav>
 
-      <div class="nav-caption">临床工作台</div>
-      <el-menu router :default-active="$route.path" class="clinical-menu" background-color="transparent"
-        text-color="#9fb3c5" active-text-color="#ffffff">
-        <el-menu-item index="/getStart"><i class="el-icon-data-analysis"></i><span>临床概览</span></el-menu-item>
-        <el-menu-item index="/segment"><i class="el-icon-upload2"></i><span>导入影像</span></el-menu-item>
-        <el-submenu index="workspace">
-          <template slot="title"><i class="el-icon-first-aid-kit"></i><span>病例工作区</span></template>
-          <el-menu-item index="/newPatients">待诊断病例</el-menu-item>
-          <el-menu-item index="/workSpace">已诊断病例</el-menu-item>
-        </el-submenu>
-        <div class="nav-caption nav-caption-secondary">系统管理</div>
-        <el-menu-item index="/modelManage"><i class="el-icon-cpu"></i><span>分割模型</span></el-menu-item>
-        <el-menu-item index="/doctorManage"><i class="el-icon-user"></i><span>医生团队</span></el-menu-item>
-      </el-menu>
+      <router-link v-if="job.status === 'running'" class="shell__job" to="/cases">
+        正在分割 {{ job.patientName }} <span>{{ elapsed }}</span>
+      </router-link>
 
-      <div class="sidebar-footer">
-        <div class="system-state"><span></span>系统服务正常</div>
-        <small>BrainU Clinical v1.0</small>
-      </div>
-    </aside>
+      <el-popover placement="bottom-end" width="320" trigger="click" v-model="noticeOpen" @show="loadNotices">
+        <p v-if="!notices.length" class="notice-empty">没有待处理的病例</p>
+        <ul v-else class="notice-list">
+          <li v-for="item in notices" :key="item.id">
+            <button type="button" @click="openNotice(item)"><span>{{ item.context }}</span><time>{{ item.createTime }}</time></button>
+          </li>
+        </ul>
+        <button slot="reference" type="button" class="shell__action">
+          通知<b v-if="notices.length">{{ notices.length }}</b>
+        </button>
+      </el-popover>
 
-    <section class="clinical-content">
-      <header class="clinical-header">
-        <div>
-          <div class="header-eyebrow">BRAIN TUMOR SEGMENTATION</div>
-          <h1>{{ currentTitle }}</h1>
-        </div>
-        <div class="header-actions">
-          <div class="privacy-state"><i class="el-icon-lock"></i> 数据安全连接</div>
-          <el-badge :value="number" :hidden="number === 0" class="notice-badge">
-            <button class="icon-button" type="button" title="通知" @click="notifyDrawer = true">
-              <i class="el-icon-bell"></i>
-            </button>
-          </el-badge>
-          <el-dropdown trigger="click" @command="handleCommand">
-            <div class="doctor-profile">
-              <el-avatar size="small" icon="el-icon-user-solid"></el-avatar>
-              <div><strong>临床医生</strong><small>影像诊断中心</small></div>
-              <i class="el-icon-arrow-down"></i>
-            </div>
-            <el-dropdown-menu slot="dropdown">
-              <el-dropdown-item command="notifiy">查看通知</el-dropdown-item>
-              <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
-            </el-dropdown-menu>
-          </el-dropdown>
-        </div>
-      </header>
-
-      <main class="clinical-main"><router-view /></main>
-    </section>
-
-    <el-drawer title="临床通知" :visible.sync="notifyDrawer" direction="rtl" size="420px">
-      <el-table :data="notifies" @row-click="rowClick" class="notice-table">
-        <el-table-column type="index" width="54"></el-table-column>
-        <el-table-column property="context" label="内容"></el-table-column>
-        <el-table-column property="createTime" label="时间" width="160"></el-table-column>
-      </el-table>
-    </el-drawer>
+      <el-dropdown trigger="click" @command="logout">
+        <button type="button" class="shell__action">{{ doctorId ? '工号 ' + doctorId : '账号' }}</button>
+        <el-dropdown-menu slot="dropdown">
+          <el-dropdown-item>退出登录</el-dropdown-item>
+        </el-dropdown-menu>
+      </el-dropdown>
+    </header>
+    <main class="shell__main"><router-view /></main>
   </div>
 </template>
 
 <script>
-import { removeToken } from '@/util/auth'
+import { getDoctorId, removeToken } from '@/util/auth'
+import { formatDate, formatElapsed } from '@/util/format'
+import { segmentJob } from '@/util/segmentJob'
 import { getAllNotify } from '@/api/segment'
+import BrandMark from '@/components/BrandMark'
 
 export default {
   name: 'Index',
+  components: { BrandMark },
   data() {
-    return { number: 0, notifies: [], notifyDrawer: false }
-  },
-  computed: {
-    currentTitle() {
-      return (this.$route.meta && this.$route.meta.title || '临床工作台').split(' · ')[0]
+    return {
+      nav: [
+        { path: '/cases', name: '病例' },
+        { path: '/import', name: '导入影像' },
+        { path: '/models', name: '模型' },
+        { path: '/doctors', name: '医生' },
+        { path: '/guide', name: '使用说明' }
+      ],
+      doctorId: getDoctorId(),
+      notices: [],
+      noticeOpen: false,
+      job: segmentJob,
+      now: Date.now()
     }
   },
-  mounted() {
-    getAllNotify().then(res => {
-      this.notifies = res.data.data || []
-      this.number = this.notifies.length
-    }).catch(() => {})
+  computed: {
+    elapsed() { return formatElapsed(this.now - this.job.startedAt) }
   },
-  methods: {
-    rowClick() {
-      this.$router.push('/newPatients').catch(() => {})
-      this.notifyDrawer = false
+  watch: {
+    'job.finished'() {
+      this.loadNotices()
+      this.$message.success(`${this.job.patientName}的影像已分割完成`)
     },
-    handleCommand(command) {
-      if (command === 'notifiy') {
-        this.notifyDrawer = true
-        return
+    '$route'() { this.loadNotices() }
+  },
+  created() {
+    this.loadNotices()
+    this.timer = setInterval(() => { this.now = Date.now() }, 1000)
+  },
+  beforeDestroy() { clearInterval(this.timer) },
+  methods: {
+    async loadNotices() {
+      try {
+        const list = await getAllNotify() || []
+        this.notices = list.map(item => ({ ...item, createTime: formatDate(item.createTime) }))
+      } catch (error) {
+        this.notices = [] // 通知不是主要内容，读取失败时不打断当前操作
       }
-      if (command !== 'logout') return
-      this.$confirm('确定退出当前登录吗？', '退出登录', {
-        confirmButtonText: '退出', cancelButtonText: '取消', type: 'warning'
+    },
+    openNotice(item) {
+      this.noticeOpen = false
+      this.$router.push({ path: '/cases', query: { tab: 'pending', id: String(item.patientId) } }).catch(() => {})
+    },
+    logout() {
+      this.$confirm('退出后需要重新输入工号和密码。', '退出登录？', {
+        confirmButtonText: '退出登录', cancelButtonText: '取消'
       }).then(() => {
         removeToken()
         this.$router.push('/login')
@@ -112,34 +99,37 @@ export default {
 }
 </script>
 
-<style lang="scss">
-.clinical-layout { min-height: 100vh; display: flex; background: #f3f7f9; color: #1a2b3b; }
-.clinical-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 20; width: 248px; display: flex; flex-direction: column; background: #0c2438; box-shadow: 12px 0 30px rgba(7, 31, 49, .08); }
-.brand { height: 92px; display: flex; align-items: center; gap: 13px; padding: 0 24px; border-bottom: 1px solid rgba(255,255,255,.08); color: white; }
-.brand strong { display:block; font: 700 24px/1.1 Inter, sans-serif; letter-spacing: -.5px; }
-.brand small { display:block; margin-top: 5px; color:#8fa9bc; font-size: 11px; letter-spacing:.5px; }
-.brand-mark { position: relative; width: 36px; height: 36px; border: 1px solid rgba(72, 213, 205, .5); border-radius: 11px; background: rgba(40, 177, 173, .12); }
-.brand-mark span { position:absolute; background:#48d5cd; border-radius:2px; }
-.brand-mark span:first-child { width:18px; height:5px; left:8px; top:15px; }
-.brand-mark span:last-child { width:5px; height:18px; left:15px; top:8px; }
-.nav-caption { padding: 25px 25px 9px; color:#66849a; font-size:10px; font-weight:700; letter-spacing:1.6px; }
-.nav-caption-secondary { padding-top: 20px; }
-.clinical-menu { border:0 !important; }
-.clinical-menu .el-menu-item, .clinical-menu .el-submenu__title { height:48px; line-height:48px; margin:3px 12px; padding-left:14px !important; border-radius:8px; }
-.clinical-menu .el-menu-item i, .clinical-menu .el-submenu__title i { color:#7895aa; margin-right:12px; }
-.clinical-menu .el-menu-item:hover, .clinical-menu .el-submenu__title:hover { background:rgba(255,255,255,.055) !important; }
-.clinical-menu .el-menu-item.is-active { background:linear-gradient(90deg, #158f91, #13777e) !important; box-shadow:0 8px 18px rgba(0,0,0,.16); }
-.clinical-menu .el-menu-item.is-active i { color:#fff; }
-.clinical-menu .el-submenu .el-menu-item { min-width:auto; padding-left:50px !important; background:transparent !important; }
-.sidebar-footer { margin-top:auto; padding:20px 24px 24px; border-top:1px solid rgba(255,255,255,.08); color:#6f8da2; }
-.system-state { margin-bottom:8px; color:#9fb6c6; font-size:12px; }.system-state span { display:inline-block; width:7px; height:7px; margin-right:8px; border-radius:50%; background:#36c99b; box-shadow:0 0 0 4px rgba(54,201,155,.12); }
-.clinical-content { width:calc(100% - 248px); min-width:0; margin-left:248px; }
-.clinical-header { position:sticky; top:0; z-index:15; height:91px; display:flex; align-items:center; justify-content:space-between; padding:0 34px; background:rgba(255,255,255,.96); border-bottom:1px solid #e2eaee; backdrop-filter:blur(10px); }
-.clinical-header h1 { margin:5px 0 0; font-size:21px; font-weight:650; letter-spacing:-.3px; }.header-eyebrow { color:#7b929f; font-size:9px; font-weight:700; letter-spacing:1.5px; }
-.header-actions { display:flex; align-items:center; gap:18px; }.privacy-state { color:#63808d; font-size:12px; }.privacy-state i { color:#15918e; margin-right:6px; }
-.icon-button { width:38px; height:38px; border:1px solid #dce7eb; border-radius:10px; background:#fff; color:#506b78; cursor:pointer; }.icon-button:hover { color:#13898a; border-color:#8dc9c7; }
-.doctor-profile { display:flex; align-items:center; gap:10px; cursor:pointer; padding-left:3px; }.doctor-profile .el-avatar { background:#dcefee; color:#167f7f; }.doctor-profile strong,.doctor-profile small { display:block; }.doctor-profile strong { font-size:12px; }.doctor-profile small { margin-top:3px; color:#8ba0aa; font-size:10px; }.doctor-profile > i { color:#91a3ac; }
-.clinical-main { min-height:calc(100vh - 92px); padding:26px 30px 34px; box-sizing:border-box; }
-.notice-table { cursor:pointer; }
-@media (max-width: 1050px) { .clinical-sidebar { width:210px; }.clinical-content { width:calc(100% - 210px); margin-left:210px; }.privacy-state { display:none; }.clinical-header { padding:0 22px; }.clinical-main { padding:20px; } }
+<style lang="scss" scoped>
+.shell { min-height: 100%; display: flex; flex-direction: column; }
+.shell__bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 20px; background: var(--sheet); border-bottom: 1px solid var(--line); }
+.shell__brand { display: flex; align-items: center; gap: 8px; margin-right: 20px; color: var(--ink); font-size: 17px; font-weight: 700; text-decoration: none; .brand-mark { width: 30px; } }
+.shell__nav {
+  display: flex; align-self: stretch; margin-right: auto;
+  a { display: flex; align-items: center; padding: 0 14px; color: var(--ink-soft); text-decoration: none; box-shadow: inset 0 -3px transparent; white-space: nowrap; }
+  a:hover { color: var(--ink); }
+  a.router-link-active { color: var(--ink); font-weight: 700; box-shadow: inset 0 -3px var(--action); }
+  a:focus-visible { outline-offset: -3px; }
+}
+.shell__job { padding: 5px 12px; color: var(--action-deep); background: var(--action-wash); border-radius: 4px; text-decoration: none; white-space: nowrap; span { margin-left: 6px; } }
+.shell__action {
+  height: 36px; padding: 0 12px; color: var(--ink); background: none; border: 0; border-radius: 4px; cursor: pointer; white-space: nowrap;
+  &:hover { background: var(--action-wash); }
+  b { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 5px; color: #fff; background: var(--action); border-radius: 10px; font-size: 12px; line-height: 20px; }
+}
+.shell__main { flex: 1; min-width: 0; }
+
+.notice-empty { padding: 12px 4px; color: var(--ink-soft); }
+.notice-list {
+  max-height: 360px; overflow-y: auto;
+  button { width: 100%; padding: 10px 8px; color: var(--ink); background: none; border: 0; border-radius: 4px; text-align: left; cursor: pointer; }
+  button:hover { background: var(--action-wash); }
+  span, time { display: block; }
+  time { color: var(--ink-soft); font-size: 13px; }
+}
+
+@media (max-width: 860px) {
+  .shell__bar { flex-wrap: wrap; height: auto; padding: 8px 12px 0; }
+  .shell__brand { margin-right: auto; }
+  .shell__nav { order: 9; width: 100%; height: 42px; margin: 0; overflow-x: auto; a { padding: 0 12px; } }
+}
 </style>

@@ -47,13 +47,15 @@ public class PatientInfoServiceImpl extends ServiceImpl<PatientInfoMapper, Patie
         if (handleBy != null && !handleBy.equals("")) {
             wrapper.eq(PatientInfo::getHandleBy, handleBy);
         }
+        // 最近分割或导入的排在最前，刚完成的病例总在第一页
+        wrapper.orderByDesc(isHandle == 1, PatientInfo::getUpdateTime).orderByDesc(PatientInfo::getCreateTime);
         Page<PatientInfo> page = this.baseMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
         List<PatientInfo> records = page.getRecords();
         List<PatientInfo> collect = records.stream().peek(item -> {
             String doctorId = item.getHandleBy();
             if (doctorId != null) {
                 DoctorInfo doctorInfo = doctorInfoService.getByDoctorId(Long.valueOf(doctorId));
-                item.setHandleByName(doctorInfo.getDoctorName());
+                item.setHandleByName(doctorInfo == null ? doctorId : doctorInfo.getDoctorName());
             }
             String rootPath = item.getImgPath();
             if (rootPath != null) {

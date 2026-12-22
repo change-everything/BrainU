@@ -34,3 +34,6 @@ build/
 ### VS Code ###
 .vscode/
 /src/main/resources/application-local.yml
+
+### 上传的 MRI 影像 ###
+/uploads/

@@ -31,6 +31,7 @@ server:
         max-age: 2592000
 
 minio:
+  # 浏览器也会访问这个地址，不能带路径；用环境变量 MINIO_ENDPOINT 覆盖
   endpoint: ${MINIO_ENDPOINT}
   user-name: ${MINIO_USER_NAME}
   password: ${MINIO_PASSWORD}
