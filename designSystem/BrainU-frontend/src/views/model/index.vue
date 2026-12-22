@@ -1,7 +1,7 @@
 <template>
   <div class="page">
     <header class="page__head">
-      <div><h1>模型</h1><p>开始分割时可选的模型。这里登记权重文件在推理服务器上的位置，不上传文件。</p></div>
+      <div><h1>模型</h1><p>开始分割时可选的模型。这里登记权重文件在服务器上的位置，不上传文件。</p></div>
       <el-button type="primary" @click="edit({})">添加模型</el-button>
     </header>
 
@@ -57,7 +57,7 @@ export default {
         modelName: [{ required: true, message: '请输入模型名称', trigger: 'blur' }],
         modelPath: [
           { required: true, message: '请输入权重文件路径', trigger: 'blur' },
-          { pattern: /^(\/|[A-Za-z]:[\\/])/, message: '请填写推理服务器上的绝对路径', trigger: 'blur' }
+          { pattern: /^(\/|[A-Za-z]:[\\/])/, message: '请填写服务器上的绝对路径', trigger: 'blur' }
         ]
       }
     }

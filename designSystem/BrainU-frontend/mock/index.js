@@ -1,4 +1,4 @@
-// 界面预览用的模拟后端，接口路径和返回格式与 BrainU-backend 一致。数据都是编造的，重启后还原。
+// 界面预览用的模拟后端，接口路径和返回格式与 python_server 一致。数据都是编造的，重启后还原。
 const slicePng = require('./phantom')
 
 const DAY = 86400000
@@ -12,6 +12,7 @@ let models = [
     { id: '1', modelName: 'U-Net模型', modelPath: '/opt/brainu/models/unet.pth', modelDescribe: '四个模态作为四个通道一起输入的基础 U-Net。' },
     { id: '2', modelName: 'Multi-modal U-Net模型', modelPath: '/opt/brainu/models/best_epoch.pth', modelDescribe: '四个模态各自编码、逐层交叉连接。' }
 ]
+const sliceBase = (id, seed) => `/api/tumor/segment/slices/${id}/demo${seed}`
 let patients = [
     ['沈佳宁', 47, 0, 0], ['罗建国', 63, 1, 0], ['唐雨欣', 35, 0, 0], ['何志强', 58, 1, 0],
     ['苏婉清', 52, 0, 1], ['韩冬', 41, 1, 1], ['叶文静', 66, 0, 1], ['邵振华', 59, 1, 1], ['梁思远', 29, 1, 1], ['冯玉兰', 71, 0, 1],
@@ -22,13 +23,10 @@ let patients = [
     createTime: Date.now() - (i + 1) * DAY * 0.7,
     updateTime: isHandle ? Date.now() - i * DAY * 0.6 : null,
     handleBy: isHandle ? String(100001 + i % 3) : null,
-    imgPath: isHandle ? 'resultEnv/demo' + i : null
+    slices: isHandle ? sliceBase(1870000000000000100 + i * 1000, i) : null
 }))
 
 const ok = data => ({ code: 0, msg: '成功！', data })
-const seedOf = path => Number((/demo(\d+)/.exec(path) || [0, 0])[1])
-const sliceUrl = (path, key, i) => `/mock-slice/${key}/${i}/${path.includes('/original') ? 0 : 1}/${seedOf(path)}.png`
-const slices = (path, key) => Array.from({ length: key === 'se' ? 155 : 240 }, (_, i) => sliceUrl(path, key, i))
 const page = (list, req) => {
     const { pageNum, pageSize } = req.params
     return ok({ records: list.slice((pageNum - 1) * pageSize, pageNum * pageSize), total: list.length })
@@ -56,8 +54,7 @@ module.exports = function mock(app) {
             (!patientName || p.patientName.includes(patientName)) && (!handleBy || p.handleBy === String(handleBy)))
             .map(p => ({
                 ...p,
-                handleByName: (doctors.find(d => String(d.doctorId) === p.handleBy) || {}).doctorName,
-                url: p.imgPath && sliceUrl(p.imgPath, 'se', 80)
+                handleByName: (doctors.find(d => String(d.doctorId) === p.handleBy) || {}).doctorName
             })), req))
     })
     app.post('/api/user/patient', json, (req, res) => {
@@ -96,25 +93,30 @@ module.exports = function mock(app) {
             res.json(ok('/tmp/demo'))
         })
     })
-    app.get('/api/tumor/segment/previewPicUrl', (req, res) => res.json(ok({
-        seList: slices(req.query.rootPath, 'se'), seFontList: slices(req.query.rootPath, 'seFont'), seSideList: slices(req.query.rootPath, 'seSide')
-    })))
-    app.get('/api/tumor/segment/changePicUrl/:key', (req, res) => res.json(ok(slices(req.query.rootPath, req.params.key))))
-    app.get('/api/tumor/segment/downloadFile', (req, res) => {
-        const [, path, key, i] = /^(.*)\/(\w+)\/image_(\d+)\.png$/.exec(req.query.bucketFileName)
-        res.type('png').send(slicePng(key, Number(i), !path.includes('/original'), seedOf(path)))
+    app.get('/api/tumor/segment/slices/:id/demo:seed/:layer/:view/:index', (req, res) => {
+        const { seed, layer, view, index } = req.params
+        res.set('Cache-Control', 'private, max-age=3600').type('png').send(slicePng(view, Number(index), layer === 'result', Number(seed)))
     })
     app.get('/api/tumor/segment/downloadTumor', (req, res) => res.type('application/octet-stream').send(Buffer.from('mock mha')))
     // “罗建国”固定失败，用来预览出错时的界面
-    app.get('/api/tumor/segment/:modelId/:patientId', (req, res) => setTimeout(() => {
+    let job = null
+    const jobView = () => {
+        const elapsed = Date.now() - job.startedAt
+        const part = elapsed / SEGMENT_MS
+        const [stage, total, share] = part < 0.15 ? ['loading', 0, 0] : part < 0.7 ? ['predicting', 155, (part - 0.15) / 0.55] : ['saving', 1270, (part - 0.7) / 0.3]
+        return { ...job, stage, total, done: Math.min(total, Math.floor(total * share)), elapsed }
+    }
+    app.post('/api/tumor/segment/:modelId/:patientId', (req, res) => {
         const patient = patients.find(p => p.id === req.params.patientId)
-        if (patient.patientName === '罗建国') return res.status(500).json({ status: 500, error: 'Internal Server Error' })
-        Object.assign(patient, { isHandle: 1, imgPath: 'resultEnv/demo' + patients.indexOf(patient), handleBy: '100001', updateTime: Date.now() })
-        res.json(ok(patient.imgPath))
-    }, SEGMENT_MS))
-
-    app.get('/mock-slice/:key/:i/:overlay/:seed.png', (req, res) => {
-        const { key, i, overlay, seed } = req.params
-        res.set('Cache-Control', 'max-age=3600').type('png').send(slicePng(key, Number(i), overlay === '1', Number(seed)))
+        if (job && job.status === 'running') return res.json({ code: 50001, msg: `正在分割${job.patientName}的影像，完成后才能开始下一个`, data: null })
+        const mine = job = { id: String(Date.now()), patientId: patient.id, patientName: patient.patientName, modelId: req.params.modelId, status: 'running', error: '', startedAt: Date.now() }
+        setTimeout(() => {
+            if (patient.patientName === '罗建国') return Object.assign(mine, { status: 'failed', error: 'T1c 文件读不出来，可能已损坏' })
+            Object.assign(patient, { isHandle: 1, slices: sliceBase(patient.id, patients.indexOf(patient)), handleBy: '100001', updateTime: Date.now() })
+            mine.status = 'done'
+        }, SEGMENT_MS)
+        res.json(ok(jobView()))
     })
+    app.get('/api/tumor/segment/jobs/current', (req, res) => res.json(ok(job && job.status === 'running' ? jobView() : null)))
+    app.get('/api/tumor/segment/jobs/:id', (req, res) => res.json(ok(jobView())))
 }

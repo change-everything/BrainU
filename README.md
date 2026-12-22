@@ -1,27 +1,27 @@
 
-![logo.png](designSystem/BrainU-backend/img/logo.png)
+![logo.png](docs/images/logo.png)
 
 
 # brainU
 ## 项目介绍
 
-基于多模态UNet神经网络+Pytorch+opencv+SpringBoot+Vue2的脑肿瘤自动分割web平台项目。用户可以针对某个病人的脑肿瘤核磁共振扫描的文件上传平台进行肿瘤分割。
+基于多模态UNet神经网络+Pytorch+opencv+FastAPI+Vue2的脑肿瘤自动分割web平台项目。用户可以针对某个病人的脑肿瘤核磁共振扫描的文件上传平台进行肿瘤分割。
 
 ## 模型训练
 ### Multi-modal U-Net
-![mmunet.png](designSystem/BrainU-backend/img/mmunet.png)
+![mmunet.png](docs/images/mmunet.png)
 #### 复现
 ##### 模型参数结构表
-![paaramtable.png](designSystem/BrainU-backend/img/paaramtable.png)
-![table2.png](designSystem/BrainU-backend/img/table2.png)
-![table3.png](designSystem/BrainU-backend/img/table3.png)
+![paaramtable.png](docs/images/paaramtable.png)
+![table2.png](docs/images/table2.png)
+![table3.png](docs/images/table3.png)
 
 ##### 训练环境
-![env.png](designSystem/BrainU-backend/img/env.png)
-![env2.png](designSystem/BrainU-backend/img/env2.png)
+![env.png](docs/images/env.png)
+![env2.png](docs/images/env2.png)
 
 ##### 神经网络结构参数
-![unetparams.png](designSystem/BrainU-backend/img/unetparams.png)
+![unetparams.png](docs/images/unetparams.png)
 - batch_size:指定每次训练时使用的样本数。较大的 batch_size 能够提高训练速度，
 但可能会降低模型的准确性。
 - epoch: 指定训练的轮数。每一轮训练都会使用全部的训练数据，这有助于模型逐渐
@@ -39,7 +39,7 @@
 ##### 实验结果
 - Multi-modal U-Net脑部胶质瘤分割示例，从左到右分别为磁共振成像液体衰减反转序
   列、T1 加权成像、T1c造影剂成像、T2 加权成像、模型预测的肿瘤掩模图以及真实的肿瘤掩模图
-![result.png](designSystem/BrainU-backend/img/result.png)
+![result.png](docs/images/result.png)
 
 - IoU 测量每个类别的预测标签和
   地面实况标签之间的重叠。发现标签 0 的 IoU 为 99.6%，表明该模型准确地识别了此类。
@@ -47,25 +47,28 @@
   确识别这些类，尽管还有一些改进的空间。另一方面，发现标签 4 的 IoU 为 87.2%，表明
   该模型能够准确识别这一类别。
 
-![result1.png](designSystem/BrainU-backend/img/result1.png)
+![result1.png](docs/images/result1.png)
 
 
 
 ## 架构图
-![system.png](designSystem/BrainU-backend/img/system.png)
+
+> 架构图、模块设计图和时序图画的是毕业设计时的版本。当时后端是 Spring Boot，通过网络调用 Python 推理；现在两者已合并为一个 Python 后端，见 `python_server`。
+
+![system.png](docs/images/system.png)
 
 ## 流程图
-![process.png](designSystem/BrainU-backend/img/process.png)
+![process.png](docs/images/process.png)
 
 ## 模块设计图
-![design.png](designSystem/BrainU-backend/img/design.png)
+![design.png](docs/images/design.png)
 
 ## 系统用例图
-![use.png](designSystem/BrainU-backend/img/use.png)
+![use.png](docs/images/use.png)
 
 ## 时序图
 ### 肿瘤分割
-![timep.png](designSystem/BrainU-backend/img/timep.png)
+![timep.png](docs/images/timep.png)
 
 
 ## 项目亮点
@@ -75,11 +78,11 @@
    - 对数据集进行了有效的预处理，并划分为训练集和测试集，在实测中达到了95%的准确率。
 
 2. **前后端交互实现在线脑肿瘤分割：**
-   - 借助Spring Boot和Vue框架，实现了系统的后端和前端交互。
+   - 借助FastAPI和Vue框架，实现了系统的后端和前端交互。
    - 调用自己开发的脑肿瘤分割接口，实现了在线脑肿瘤分割，为用户提供了便捷的服务。
 
 3. **数据可靠存储和高效管理：**
-   - 使用Minio进行数据的可靠存储和高效管理，将用户上传的脑部MRI影像保存到Minio中，保证了数据的安全性和可靠性。
+   - 每个病例的MRI影像、分割结果和切片图片存放在服务器上的同一个文件夹里，病例信息存放在MySQL中，登录后才能读取。
 
 4. **引入评分机制实现模型的可迭代性：**
    - 引入评分机制，用户可以对本次分割的精准度进行评分。
@@ -90,8 +93,7 @@
 ## 技术栈
 
 
-![Static Badge](https://img.shields.io/badge/Spring%20Boot-green)
-![Static Badge](https://img.shields.io/badge/Redis-red)
+![Static Badge](https://img.shields.io/badge/FastAPI-green)
 ![Static Badge](https://img.shields.io/badge/Vue2-skyblue)
 ![Static Badge](https://img.shields.io/badge/ElementUI-skyblue)
 ![Static Badge](https://img.shields.io/badge/python-skyblue)
@@ -102,62 +104,41 @@
 
 ## 系统搭建与部署
 
-以下流程根据当前仓库代码整理。后端是 `designSystem/BrainU-backend`，推理服务是 `python_server`，前端是 `designSystem/BrainU-frontend`。
+以下流程根据当前仓库代码整理。后端是 `python_server`，前端是 `designSystem/BrainU-frontend`。
+
+```text
+浏览器 → Nginx → FastAPI :8000/api
+                    ├─ MySQL   医生、病例、模型、通知
+                    ├─ 影像目录   每个病例一个文件夹：MRI、分割结果、切片
+                    └─ 推理子进程   由后端自动启动，一次分割一个病例
+```
 
 > [!WARNING]
 > 本项目用于教学、科研和工程验证，未经过医疗器械认证，不能直接用于临床诊断或治疗决策。
 
 ## 部署前必须确认的事项
 
-当前代码能够展示完整设计，但还存在一些会影响首次运行或生产安全的硬编码。部署前应逐项处理。
-
 ### 1. 立即轮换历史凭据
 
-以下文件曾包含明文连接信息：
+以下文件曾包含明文连接信息，现在都已删除或改为读取环境变量，旧凭据曾公开，请勿复用：
 
-- `designSystem/BrainU-backend/src/main/resources/application.yml`
-- `python_server/test/saveoss.py`（现在改为读取环境变量，旧凭据仍在 Git 历史中）
-- 已删除的微服务版本（配置仍在 Git 历史中，包括 Nacos）
+- Java 后端的 `application.yml`
+- `python_server/test/saveoss.py`
+- 微服务版本的配置，包括 Nacos
 
-即使这些凭据已经不可用，也应在数据库、Redis、MinIO 和 Nacos 侧执行轮换。不要只修改 Git 最新提交；凭据仍可能存在于 Git 历史中。
+即使这些凭据已经不可用，也应在数据库、Redis、MinIO 和 Nacos 侧更换。
 
-### 2. Java 和 Python 使用同一个 MinIO
+### 2. 后端只能运行一个进程
 
-Python 上传切片，Java 生成访问地址，两端必须连接同一个 MinIO。桶名固定为 `brainu`，分别写在 `Constants.java` 和 `saveoss.py` 中，修改时要一起改。
+正在进行的分割任务和进度保存在内存里，不要给 uvicorn 加 `--workers`。后端重启会中断正在进行的分割，病例仍是待分割，重新开始即可。
 
-Python 从环境变量读取连接信息，变量名与 Spring Boot 覆盖 `minio` 配置时相同，两个服务可以共用一份配置：
+### 3. 推理设备
 
-```bash
-MINIO_ENDPOINT=http://127.0.0.1:9000
-MINIO_USER_NAME=brainu-admin
-MINIO_PASSWORD=replace-with-a-strong-password
-```
+默认依次尝试 NVIDIA GPU、Apple 芯片的 GPU 和 CPU，用 `BRAINU_DEVICE=cuda`、`mps` 或 `cpu` 可以固定。在一台 16 GB 内存的 Apple 芯片 Mac 上，用合成病例和测试权重实测：GPU 约 9 秒一例，CPU 约 1 分钟，结果相同。
 
-`MINIO_ENDPOINT` 不能带路径，例如 `https://example.com/minio` 无法使用。浏览器也会直接访问这个地址读取切片，因此它必须能从医生的电脑访问。
+权重需要用 `torch.save(model.state_dict(), 路径)` 保存。用 `DataParallel` 训练产生的 `module.` 前缀会自动处理。
 
-### 3. 上传目录
-
-MRI 文件保存在 `brainu.upload-dir` 指定的目录，默认是后端启动目录下的 `uploads`。生产环境用环境变量 `BRAINU_UPLOAD_DIR` 改为固定路径，例如 `/var/lib/brainu/uploads`。Python 进程需要能读写同一个目录，分割结果 `result.mha` 也会写在里面。
-
-### 4. Python HTTP 服务与 Java 默认同机运行
-
-Python 现在通过 HTTP 提供 `POST /segment`，Java 默认调用：
-
-```text
-http://127.0.0.1:50007
-```
-
-地址可通过 `brainu.ai.base-url` 或环境变量 `BRAINU_AI_BASE_URL` 修改。由于 Java 传给 Python 的仍是本地 MRI 目录路径，当前最稳妥的部署方式仍是让 Java 和 Python 运行在同一台服务器，并共享本地文件系统。如果拆成两个 Docker 容器或两台服务器，需要同时完成：
-
-- 使用共享卷或对象存储传递原始 MRI 文件。
-- 只在可信内网暴露 Python HTTP 端口。
-- 根据推理耗时设置 HTTP 读取超时、失败重试和任务状态。
-
-### 5. GPU 不是必需的
-
-`python_server/server.py` 在 CUDA 可用时使用 GPU，否则使用 CPU。CPU 可以运行，但处理一个完整病例明显更慢。权重在 GPU 上用 `DataParallel` 训练时保存的 `module.` 前缀会自动处理，两种设备可以使用同一份权重。
-
-### 6. 输入数据不是任意 MRI 文件
+### 4. 输入数据不是任意 MRI 文件
 
 程序按文件名识别模态，区分大小写。病例文件夹需要包含以下四个文件，尺寸为 240 × 240 × 155：
 
@@ -168,7 +149,7 @@ Case001_T1c.mha
 Case001_T2.mha
 ```
 
-`Case001_OT.mha` 是医生标注，可以没有。有标注时，Python 日志会记录整个肿瘤区域的 Dice，不影响分割结果。
+`Case001_OT.mha` 是医生标注，可以没有。有标注时，后端日志会记录整个肿瘤区域的 Dice，不影响分割结果。
 
 切片中的颜色固定对应分割标签：
 
@@ -187,26 +168,19 @@ Case001_T2.mha
 | 软件 | 推荐版本 | 说明 |
 | --- | --- | --- |
 | Git | 2.40+ | 拉取代码 |
-| JDK | 8 | `pom.xml` 的目标版本 |
-| Maven | 3.8+ | 仓库没有提交 Maven Wrapper |
 | Node.js | 16 LTS | Vue CLI 4 与旧依赖在 Node 22/24 下可能不兼容 |
 | npm | 8+ | 前端依赖安装 |
-| Python | 3.8 或 3.9 | 与仓库缓存及旧版科学计算依赖更接近 |
+| Python | 3.12 | 最低 3.10 |
 | MySQL | 5.7 或 8.0 | 数据库名默认 `brainu_db` |
-| Redis | 6+ | 登录 token 存储 |
-| MinIO | 较新稳定版 | 原始文件及切片对象存储 |
 | NVIDIA Driver/CUDA | 与 PyTorch 匹配 | GPU 推理时需要 |
 
 检查版本：
 
 ```bash
-java -version
-mvn -version
 node -v
 npm -v
 python --version
 mysql --version
-redis-cli --version
 ```
 
 ### 2. 获取代码
@@ -218,7 +192,7 @@ cd BrainU
 
 ### 3. 初始化 MySQL
 
-仓库当前没有独立 SQL 初始化文件，可依据实体创建以下最小表结构：
+建库建表：
 
 ```sql
 CREATE DATABASE IF NOT EXISTS brainu_db
@@ -290,7 +264,7 @@ CREATE TABLE IF NOT EXISTS notify_info (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 ```
 
-创建一个用于首次登录的医生账号。当前代码按明文比较密码，仅适合演示；生产环境必须改成 BCrypt 等密码散列。
+创建一个用于首次登录的医生账号。密码可以先写明文，首次登录成功后会自动改成 bcrypt 哈希。
 
 ```sql
 INSERT INTO doctor_info
@@ -299,7 +273,9 @@ VALUES
   ('系统管理员', 10001, NULL, 'admin@example.com', '影像科', 'change-me-now', 1);
 ```
 
-添加模型记录，`model_path` 必须是 Python 进程能够读取的绝对路径：
+要立即处理所有明文密码，在 `python_server` 目录运行 `python -m app.hash_passwords`。
+
+添加模型记录，`model_path` 必须是后端能够读取的绝对路径：
 
 ```sql
 INSERT INTO model_info (model_name, model_path, model_describe)
@@ -310,90 +286,7 @@ VALUES (
 );
 ```
 
-模型名如果严格等于 `U-Net模型`，Python 会实例化 `UNet2D`；其他名称会实例化 `Multi_Unet`，因此模型名称和权重结构必须匹配。
-
-### 4. 启动 Redis
-
-使用本机 Redis：
-
-```bash
-redis-server
-redis-cli ping
-```
-
-预期返回：
-
-```text
-PONG
-```
-
-默认代码使用 Redis database `10`。如 Redis 配置了密码，需要同时在 Spring 配置中设置。
-
-### 5. 启动并初始化 MinIO
-
-Docker 示例：
-
-```bash
-docker run -d \
-  --name brainu-minio \
-  -p 9000:9000 \
-  -p 9001:9001 \
-  -e MINIO_ROOT_USER=brainu-admin \
-  -e MINIO_ROOT_PASSWORD='replace-with-a-strong-password' \
-  -v brainu-minio-data:/data \
-  minio/minio server /data --console-address ':9001'
-```
-
-使用 MinIO Client 创建桶：
-
-```bash
-mc alias set local http://127.0.0.1:9000 brainu-admin 'replace-with-a-strong-password'
-mc mb --ignore-existing local/brainu
-mc anonymous set none local/brainu
-```
-
-桶无需公开。前端通过 Java 后端生成的预签名 URL 读取切片。
-
-### 6. 配置后端
-
-推荐新建以下文件，避免修改和提交默认配置：
-
-```text
-designSystem/BrainU-backend/src/main/resources/application-local.yml
-```
-
-后端 `.gitignore` 已忽略该文件。示例：
-
-```yaml
-spring:
-  datasource:
-    url: jdbc:mysql://127.0.0.1:3306/brainu_db?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
-    username: brainu
-    password: replace-with-your-password
-  redis:
-    host: 127.0.0.1
-    port: 6379
-    password:
-    database: 10
-
-server:
-  port: 8000
-  servlet:
-    context-path: /api
-
-minio:
-  endpoint: http://127.0.0.1:9000
-  user-name: brainu-admin
-  password: replace-with-a-strong-password
-
-brainu:
-  upload-dir: uploads
-  ai:
-    base-url: http://127.0.0.1:50007
-    connect-timeout: 5000
-    read-timeout: 1800000
-    connection-request-timeout: 5000
-```
+模型名如果严格等于 `U-Net模型`，后端会使用 `UNet2D`；其他名称会使用 `Multi_Unet`，因此模型名称和权重结构必须匹配。
 
 创建最小权限数据库用户：
 
@@ -403,9 +296,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON brainu_db.* TO 'brainu'@'%';
 FLUSH PRIVILEGES;
 ```
 
-### 7. 安装 Python 推理环境
-
-进入 Python 目录并创建虚拟环境：
+### 4. 安装并启动后端
 
 ```bash
 cd python_server
@@ -416,66 +307,29 @@ source .venv/bin/activate
 
 # Windows PowerShell
 # .\.venv\Scripts\Activate.ps1
-```
 
-PyTorch 应按显卡和 CUDA 版本从官方渠道安装。安装其他依赖：
-
-```bash
-python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-`requirements.txt` 包含 `torch`，但 GPU 环境通常应先按 CUDA 版本安装 PyTorch，再安装其余依赖。首次验证后建议锁定实际版本：
+有 NVIDIA 显卡时，先按 CUDA 版本从 PyTorch 官方渠道安装 `torch`，再安装其余依赖。
+
+复制配置文件并填写数据库账号。`.env` 不会提交到 Git：
 
 ```bash
-pip freeze > requirements.lock.txt
+cp .env.example .env
 ```
 
-然后确认以下配置：
-
-1. 数据库 `model_info.model_path` 指向实际的 `.pth` 权重。
-2. GPU 机器上的 PyTorch 能识别 CUDA：
+启动：
 
 ```bash
-python -c "import torch; print(torch.__version__); print(torch.cuda.is_available())"
+uvicorn app.main:app --port 8000
 ```
 
-启动推理服务：
+缺少配置时，启动会直接列出没有设置的项目。启动后可以检查：
 
 ```bash
-cd python_server
-source .venv/bin/activate
-export MINIO_ENDPOINT=http://127.0.0.1:9000
-export MINIO_USER_NAME=brainu-admin
-export MINIO_PASSWORD='replace-with-a-strong-password'
-python server.py
+curl http://127.0.0.1:8000/api/health
 ```
-
-验证 HTTP 健康检查：
-
-```bash
-curl http://127.0.0.1:50007/health
-```
-
-预期返回 `status: ok`，并显示当前使用 `cuda` 或 `cpu`。Python 接口还提供 `POST /segment`，该接口只应由 Java 后端在内网调用。
-
-### 8. 启动 Spring Boot 后端
-
-新开终端：
-
-```bash
-cd designSystem/BrainU-backend
-mvn clean compile
-mvn spring-boot:run
-```
-
-后端监听：
-
-```text
-http://127.0.0.1:8000/api
-```
-
-验证登录接口：
 
 ```bash
 curl -X POST 'http://127.0.0.1:8000/api/auth/login' \
@@ -483,19 +337,27 @@ curl -X POST 'http://127.0.0.1:8000/api/auth/login' \
   -d '{"username":"10001","password":"change-me-now"}'
 ```
 
-接口应返回包含 token 的成功响应。若启动失败，依次确认 MySQL、Redis 和 MinIO 可连接。
+登录接口应返回 token。全部接口的说明在 `http://127.0.0.1:8000/docs`。
 
-### 9. 配置并启动前端
+运行测试，不需要启动 MySQL：
 
-开发代理默认指向已有的远程地址。联调本机后端时，用环境变量 `BRAINU_API` 指定地址，不需要修改 `vue.config.js`。
+```bash
+pip install -r requirements-dev.txt
+```
 
-安装依赖并启动：
+```bash
+pytest
+```
+
+### 5. 启动前端
 
 ```bash
 cd designSystem/BrainU-frontend
 npm install
-BRAINU_API=http://127.0.0.1:8000/api npm run serve
+npm run serve
 ```
+
+开发代理默认指向本机后端 `http://127.0.0.1:8000/api`。后端在其他机器上时，用环境变量 `BRAINU_API` 指定，例如 `BRAINU_API=https://brainu.example.com/api npm run serve`。
 
 访问：
 
@@ -505,38 +367,22 @@ http://127.0.0.1:28088
 
 使用初始化的医生工号和密码登录。
 
-### 10. 推荐启动顺序
-
-```text
-MySQL
-  ↓
-Redis
-  ↓
-MinIO
-  ↓
-Python HTTP 推理服务 :50007
-  ↓
-Spring Boot :8000/api
-  ↓
-Vue Dev Server :28088
-```
-
-### 11. 本地功能验收
+### 6. 本地功能验收
 
 1. 登录后能进入病例页。
 2. 医生管理页面能读取初始化医生。
 3. 模型管理页面能读取模型记录。
 4. 上传符合命名要求的 MRI 病例目录。
 5. “待分割”列表最前面出现新病例。
-6. 选择模型执行分割，Python 终端出现推理日志。
-7. MinIO `brainu` 桶出现 `resultEnv/...` 对象。
+6. 选择模型开始分割，页面显示正在处理第几层；刷新页面后进度还在。
+7. 影像目录里这个病例的文件夹出现 `result.mha` 和 `slices`。
 8. 病例移到“已分割”，页面显示分割后的影像。
 9. 打开影像工作站，仅加载当前帧及相邻帧，而非一次请求全部切片图片。
 10. 关闭并反复打开查看器，浏览器内存和 GPU 上下文不持续增长。
 
 ## 生产环境部署
 
-以下示例以 Ubuntu、Nginx、systemd、单机 Java + Python 为基础。真实临床或互联网环境还需要完善审计、备份、密钥管理、网络隔离和合规措施。
+以下示例以 Ubuntu、Nginx、systemd、单机部署为基础。真实临床或互联网环境还需要完善审计、备份、密钥管理、网络隔离和合规措施。
 
 ### 1. 推荐目录
 
@@ -549,37 +395,26 @@ Vue Dev Server :28088
 └── frontend/                # Vue dist
 
 /var/lib/brainu/
-├── uploads/                 # MRI 暂存目录
+├── uploads/                 # MRI、分割结果和切片
 └── logs/
 
 /etc/brainu/
-├── backend.env
-└── python.env
+└── backend.env
 ```
 
 ### 2. 生产配置环境变量
 
-Spring Boot 支持通过环境变量覆盖 `application.yml`：
+变量含义见 `python_server/.env.example`：
 
 ```bash
 # /etc/brainu/backend.env
-SPRING_DATASOURCE_URL=jdbc:mysql://127.0.0.1:3306/brainu_db?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
-SPRING_DATASOURCE_USERNAME=brainu
-SPRING_DATASOURCE_PASSWORD=replace-me
-SPRING_REDIS_HOST=127.0.0.1
-SPRING_REDIS_PORT=6379
-SPRING_REDIS_PASSWORD=replace-me
-SPRING_REDIS_DATABASE=10
-MINIO_ENDPOINT=https://minio.example.com
-MINIO_USER_NAME=brainu-app
-MINIO_PASSWORD=replace-me
+MYSQL_HOST=127.0.0.1
+MYSQL_PORT=3306
+MYSQL_DATABASE=brainu_db
+MYSQL_USER=brainu
+MYSQL_PASSWORD=replace-me
+BRAINU_JWT_SECRET=replace-with-output-of-openssl-rand-hex-32
 BRAINU_UPLOAD_DIR=/var/lib/brainu/uploads
-BRAINU_AI_BASE_URL=http://127.0.0.1:50007
-BRAINU_AI_CONNECT_TIMEOUT=5000
-BRAINU_AI_READ_TIMEOUT=1800000
-BRAINU_AI_CONNECTION_REQUEST_TIMEOUT=5000
-SERVER_PORT=8000
-SERVER_SERVLET_CONTEXT_PATH=/api
 ```
 
 限制权限：
@@ -589,28 +424,14 @@ sudo chown root:brainu /etc/brainu/backend.env
 sudo chmod 640 /etc/brainu/backend.env
 ```
 
-不要把 `.env`、`application-prod.yml`、MinIO 凭据或模型下载密钥提交到 Git。
+不要把 `.env`、数据库密码或模型下载密钥提交到 Git。
 
-### 3. 构建后端
-
-```bash
-cd designSystem/BrainU-backend
-mvn clean package -DskipTests
-```
-
-产物通常位于：
-
-```text
-target/BrainU-backend-0.0.1.jar
-```
-
-部署前可先检查：
+### 3. 安装后端
 
 ```bash
-java -jar target/BrainU-backend-0.0.1.jar --spring.main.web-application-type=none
+python3.12 -m venv /opt/brainu/venv
+/opt/brainu/venv/bin/pip install -r /opt/brainu/current/python_server/requirements.txt
 ```
-
-该命令仍可能尝试初始化数据库组件，不适合作为完整健康检查；正式验收以服务启动和登录接口为准。
 
 ### 4. 构建前端
 
@@ -635,15 +456,15 @@ sudo rsync -a --delete dist/ /opt/brainu/frontend/
 
 前端生产请求使用相对路径 `/api`，通常不需要写死后端域名。
 
-### 5. Python systemd 服务
+### 5. systemd 服务
 
-先在 `/etc/brainu/python.env` 中写入 `MINIO_ENDPOINT`、`MINIO_USER_NAME`、`MINIO_PASSWORD`，与 `backend.env` 保持一致，并确认 `brainu` 用户能读取模型、读写上传目录。
+先确认 `brainu` 用户能读取模型、读写影像目录。
 
 ```ini
-# /etc/systemd/system/brainu-ai.service
+# /etc/systemd/system/brainu-backend.service
 [Unit]
-Description=BrainU PyTorch Inference Service
-After=network-online.target
+Description=BrainU Backend
+After=network-online.target mysql.service
 Wants=network-online.target
 
 [Service]
@@ -651,37 +472,10 @@ Type=simple
 User=brainu
 Group=brainu
 WorkingDirectory=/opt/brainu/current/python_server
-EnvironmentFile=-/etc/brainu/python.env
-Environment=PYTHONUNBUFFERED=1
-Environment=CUDA_VISIBLE_DEVICES=0
-ExecStart=/opt/brainu/venv/bin/gunicorn --bind 127.0.0.1:50007 --workers 1 --threads 4 --timeout 1800 server:app
-Restart=on-failure
-RestartSec=5
-TimeoutStopSec=30
-NoNewPrivileges=true
-PrivateTmp=true
-
-[Install]
-WantedBy=multi-user.target
-```
-
-### 6. Spring Boot systemd 服务
-
-```ini
-# /etc/systemd/system/brainu-backend.service
-[Unit]
-Description=BrainU Spring Boot Backend
-After=network-online.target mysql.service redis-server.service brainu-ai.service
-Wants=network-online.target
-
-[Service]
-Type=simple
-User=brainu
-Group=brainu
-WorkingDirectory=/var/lib/brainu
 EnvironmentFile=/etc/brainu/backend.env
-ExecStart=/usr/bin/java -Xms512m -Xmx2g -XX:+ExitOnOutOfMemoryError -jar /opt/brainu/current/BrainU-backend.jar
-SuccessExitStatus=143
+Environment=PYTHONUNBUFFERED=1
+# 只能运行一个进程，不要加 --workers
+ExecStart=/opt/brainu/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=30
@@ -696,20 +490,17 @@ WantedBy=multi-user.target
 
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl enable --now brainu-ai
 sudo systemctl enable --now brainu-backend
-sudo systemctl status brainu-ai
 sudo systemctl status brainu-backend
 ```
 
 查看日志：
 
 ```bash
-journalctl -u brainu-ai -f
 journalctl -u brainu-backend -f
 ```
 
-### 7. Nginx 配置
+### 6. Nginx 配置
 
 ```nginx
 server {
@@ -734,12 +525,12 @@ server {
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
 
-        # MRI 上传和模型推理耗时较长。
+        # MRI 文件较大，上传时间较长。
         proxy_request_buffering off;
         proxy_buffering off;
         proxy_connect_timeout 30s;
-        proxy_send_timeout 1800s;
-        proxy_read_timeout 1800s;
+        proxy_send_timeout 300s;
+        proxy_read_timeout 300s;
     }
 
     location ~* \.(js|css|png|jpg|jpeg|gif|svg|ico|woff2?)$ {
@@ -757,23 +548,17 @@ sudo nginx -t
 sudo systemctl reload nginx
 ```
 
-如果 MinIO 返回给浏览器的是预签名 URL，`minio.endpoint` 必须是浏览器能够访问的 HTTPS 地址。生产环境建议为 MinIO 使用独立域名，例如 `https://minio.example.com`，并配置有效证书。
-
-### 8. 防火墙与网络
+### 7. 防火墙与网络
 
 建议只公开：
 
 | 端口 | 用途 | 是否公开 |
 | --- | --- | --- |
 | 80/443 | Nginx | 是 |
-| 8000 | Spring Boot | 否，仅本机或内网 |
-| 50007 | Python HTTP 推理接口 | 否，仅本机或可信内网 |
+| 8000 | 后端 | 否，仅本机或内网 |
 | 3306 | MySQL | 否 |
-| 6379 | Redis | 否 |
-| 9000 | MinIO API | 通过 HTTPS 反代或受控网络 |
-| 9001 | MinIO Console | 仅管理员网络 |
 
-### 9. 上线验收
+### 8. 上线验收
 
 ```bash
 curl -I https://brainu.example.com/
@@ -782,9 +567,7 @@ curl -X POST 'https://brainu.example.com/api/auth/login' \
   -H 'Content-Type: application/json' \
   -d '{"username":"10001","password":"your-password"}'
 
-redis-cli -h 127.0.0.1 ping
 mysql -h 127.0.0.1 -u brainu -p -e 'SELECT COUNT(*) FROM brainu_db.doctor_info;'
-mc ls production/brainu
 ```
 
 还应在浏览器开发者工具中确认：
@@ -793,30 +576,65 @@ mc ls production/brainu
 - `medical-viewer` chunk 仅在打开影像查看器时加载。
 - 每个方向只存在一个切片 `<img>` 节点。
 - 滚动切片时只预取前后邻近帧。
-- 所有 API 和 MinIO URL 均使用 HTTPS。
+- 所有请求均使用 HTTPS。
+- 在没有登录的浏览器里（例如无痕窗口）直接打开切片地址，看不到图片。
 
-### 10. 数据备份
+### 9. 数据备份
 
 至少备份以下内容：
 
 - MySQL `brainu_db`。
-- MinIO `brainu` 桶。
+- 影像目录 `/var/lib/brainu/uploads`，包括 MRI、分割结果和切片。空间不够时可以不备份各病例的 `slices` 文件夹，恢复后用 `python -m app.rebuild_slices` 重新生成。
 - 模型权重目录 `/opt/brainu/models`。
 - 非 Git 管理的生产配置与密钥引用。
-- 如需保留原始推理文件，备份 `/var/lib/brainu/uploads`。
 
 示例：
 
 ```bash
 mysqldump --single-transaction -u brainu -p brainu_db | gzip > brainu_db_$(date +%F).sql.gz
-mc mirror --overwrite production/brainu /backup/brainu-minio
+rsync -a /var/lib/brainu/uploads/ /backup/brainu-uploads/
+```
+
+## 从 Java 版升级
+
+1. 先备份数据库。数据库沿用原来的表，不需要迁移数据。
+2. 按上文新建 `backend.env`，变量名与 Java 版不同。`BRAINU_UPLOAD_DIR` 沿用原来的上传目录，否则旧病例无法重新分割和下载结果。下文把它叫作影像目录。
+3. 把旧病例的切片从 MinIO 搬到影像目录，做法见下文。
+4. 前端和后端要一起更新，新前端不能搭配 Java 后端使用。Nginx 配置不用改。
+5. 停用并删除 `brainu-ai` 服务。Redis 和 MinIO 如果没有其他用途，确认旧病例都能打开后也可以停掉。
+6. 医生需要重新登录一次。确认运行正常后，运行 `python -m app.hash_passwords` 处理剩下的明文密码。**密码改成哈希后，该账号无法再登录 Java 版。**
+
+### 搬运旧病例的切片
+
+切片以前存在 MinIO 里，现在存在影像目录，不再需要 MinIO。两种做法选一种，都不会重新推理。
+
+MinIO 还能访问时，用能写入影像目录的账号直接导出。目标文件夹必须叫 `resultEnv`，数据库不用改：
+
+```bash
+mc mirror local/brainu/resultEnv /var/lib/brainu/uploads/resultEnv
+```
+
+```bash
+sudo chown -R brainu:brainu /var/lib/brainu/uploads/resultEnv
+```
+
+MinIO 已经不可用时，用各病例的 Flair 影像和 `result.mha` 重新生成。命令会跳过切片齐全的病例，并列出不能生成的病例和原因。生产环境用后端服务的用户和配置运行：
+
+```bash
+sudo systemd-run --pipe --wait -p User=brainu -p EnvironmentFile=/etc/brainu/backend.env -p WorkingDirectory=/opt/brainu/current/python_server /opt/brainu/venv/bin/python -m app.rebuild_slices
+```
+
+本地开发时，在 `python_server` 目录运行：
+
+```bash
+python -m app.rebuild_slices
 ```
 
 ## 日常更新与回滚
 
 推荐发布流程：
 
-1. 在新目录构建后端和前端。
+1. 在新目录准备后端并构建前端。
 2. 将发布文件复制到带版本号的 `/opt/brainu/releases/<version>`。
 3. 执行数据库备份。
 4. 更新 `current` 软链接。
@@ -827,7 +645,6 @@ mc mirror --overwrite production/brainu /backup/brainu-minio
 
 ```bash
 sudo ln -sfn /opt/brainu/releases/2026-07-10 /opt/brainu/current
-sudo systemctl restart brainu-ai
 sudo systemctl restart brainu-backend
 sudo systemctl reload nginx
 ```
@@ -836,7 +653,7 @@ sudo systemctl reload nginx
 
 ```bash
 sudo ln -sfn /opt/brainu/releases/<previous-version> /opt/brainu/current
-sudo systemctl restart brainu-ai brainu-backend
+sudo systemctl restart brainu-backend
 sudo systemctl reload nginx
 ```
 
@@ -847,49 +664,40 @@ sudo systemctl reload nginx
 ### 前端请求 `/api` 返回 404
 
 - 本地代理不要错误删除 `/api`。
-- 后端的 context path 为 `/api`。
+- 后端的接口都以 `/api` 开头。
 - Nginx `proxy_pass` 应保留原始 URI。
 
 ### 前端可以登录，但其他接口提示认证过期
 
-- 确认 Redis 正常。
-- 确认登录与后续请求连接同一个 Redis database。
+- 没有设置 `BRAINU_JWT_SECRET` 时，后端每次重启都要重新登录。
 - 确认浏览器请求携带 `Authorization: Bearer <token>`。
 - Token 默认有效期为 60 分钟。
 
 ### 上传失败或目录异常
 
-- 检查 Java 进程对 `brainu.upload-dir` 的写权限和磁盘剩余空间。
-- 检查 Nginx 与 Spring 的 1 GB 上传限制。
+- 检查后端对 `BRAINU_UPLOAD_DIR` 的写权限和磁盘剩余空间。
+- Nginx 和后端都限制一次最多上传 1 GB。
 
-### 点击分割后 Python 接口连接失败
+### 提示推理进程意外退出
 
-```text
-Connection refused: 127.0.0.1:50007
-```
+通常是内存或显存不足。后端会自动重新启动推理进程，可以直接重试；仍然失败时查看后端日志里的退出码。
 
-- Python 服务未启动。
-- Python 启动时因 CUDA、模型或依赖错误退出。
-- `brainu.ai.base-url` 配置错误，或 Java 与 Python 不在同一网络命名空间。
-- 可先执行 `curl http://127.0.0.1:50007/health` 验证服务。
+### 找不到权重文件
 
-### Python 找不到模型
-
-- `model_info.model_path` 必须是 Python 机器上的绝对路径。
+- `model_info.model_path` 必须是后端服务器上的绝对路径。
 - 模型名称必须与网络类型匹配。
 - Windows 路径不能直接用于 Linux 服务器。
 
 ### 提示缺少某个模态
 
 - 检查文件命名及大小写。
-- 检查上传目录中是否实际保存了全部模态。
+- 检查影像目录中是否实际保存了全部模态。
 
 ### 分割成功但页面没有切片
 
-- 检查 Python 与 Java 的 `MINIO_ENDPOINT` 是否一致。
-- 检查对象路径是否为 `resultEnv/<uuid>/se`、`seFont`、`seSide`。
-- 检查 MinIO endpoint 是否能被浏览器访问。
-- 检查服务器时间，预签名 URL 对时钟偏差敏感。
+- 检查 `patient_info.img_path` 指向的文件夹是否存在。它相对于 `BRAINU_UPLOAD_DIR`，里面应有 `se`、`seFont`、`seSide` 和 `original`。
+- 从 MinIO 升级的旧病例，按“搬运旧病例的切片”处理。
+- 切片被误删时，运行 `python -m app.rebuild_slices` 重新生成。
 
 ### 前端构建提示包体积过大
 

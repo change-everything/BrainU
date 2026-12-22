@@ -29,7 +29,7 @@
         <ul v-else>
           <li v-for="row in rows" :key="row.id">
             <button type="button" class="case-row" :aria-current="selected && selected.id === row.id ? 'true' : null" @click="selectedId = row.id">
-              <span class="case-row__film" :class="{ 'is-blank': !row.url }"><img v-if="row.url" :key="row.url" :src="row.url" alt="" loading="lazy" @error="$event.target.hidden = true"></span>
+              <span class="case-row__film" :class="{ 'is-blank': !row.slices }"><img v-if="row.slices" :key="row.slices" :src="preview(row)" alt="" loading="lazy" @error="$event.target.hidden = true"></span>
               <span class="case-row__text">
                 <strong>{{ row.patientName }}</strong>
                 <span>{{ gender(row.patientGender) }}，{{ age(row.patientAge) }}</span>
@@ -61,6 +61,7 @@
 import { listPatientIsHeadle, listPatientNotHeadle } from '@/api/patient'
 import { listDoctor } from '@/api/doctor'
 import { listModel } from '@/api/modelInfo'
+import { sliceUrl } from '@/api/segment'
 import { segmentJob } from '@/util/segmentJob'
 import { formatAge, formatDate, formatGender } from '@/util/format'
 import CaseDetail from './caseDetail'
@@ -123,6 +124,7 @@ export default {
   },
   methods: {
     gender: formatGender,
+    preview: row => sliceUrl(row.slices, 'se', 80),
     age: formatAge,
     date: value => formatDate(value),
     isRunning(row) { return this.job.status === 'running' && this.job.patientId === row.id },

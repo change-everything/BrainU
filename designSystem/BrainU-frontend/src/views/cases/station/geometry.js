@@ -5,9 +5,9 @@ export const DEPTH = 155
 export const PAD = 42
 
 export const PLANES = {
-    se: { key: 'se', name: '轴位', orientation: { top: 'A', right: 'L', bottom: 'P', left: 'R' } },
-    seSide: { key: 'seSide', name: '矢状位', orientation: { top: 'S', right: 'P', bottom: 'I', left: 'A' } },
-    seFont: { key: 'seFont', name: '冠状位', orientation: { top: 'S', right: 'L', bottom: 'I', left: 'R' } }
+    se: { key: 'se', name: '轴位', count: DEPTH, orientation: { top: 'A', right: 'L', bottom: 'P', left: 'R' } },
+    seSide: { key: 'seSide', name: '矢状位', count: SIZE, orientation: { top: 'S', right: 'P', bottom: 'I', left: 'A' } },
+    seFont: { key: 'seFont', name: '冠状位', count: SIZE, orientation: { top: 'S', right: 'L', bottom: 'I', left: 'R' } }
 }
 
 const rowOfAxial = z => SIZE - 1 - PAD - z

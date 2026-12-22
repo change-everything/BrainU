@@ -75,10 +75,10 @@ export default {
       else {
         image.addEventListener('load', done, { once: true })
         image.addEventListener('error', () => {
-          this.cache.delete(url)
           if (url === this.url) {
             this.shown = ''
             this.failed = true
+            this.$emit('failed', url)
           }
         }, { once: true })
       }
@@ -90,6 +90,8 @@ export default {
       let image = this.cache.get(url)
       if (!image) {
         image = new Image()
+        // 预读失败的不保留，翻到那一层时重新读取
+        image.addEventListener('error', () => this.cache.delete(url), { once: true })
         image.src = url
       }
       this.cache.delete(url)

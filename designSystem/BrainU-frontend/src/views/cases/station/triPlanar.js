@@ -53,7 +53,7 @@ export class TriPlanar {
         this.controls.addEventListener('change', () => this.render())
         this.controls.addEventListener('start', () => { this.moved = true })
 
-        this.loader = new TextureLoader().setCrossOrigin('anonymous')
+        this.loader = new TextureLoader()
         this.wanted = {}
         this.planes = {}
         Object.keys(CORNERS).forEach(key => this.addPlane(key))
@@ -98,6 +98,7 @@ export class TriPlanar {
             this.render()
         }, undefined, () => {
             if (this.disposed || this.wanted[key] !== url) return
+            this.wanted[key] = '' // 重新读取时可以再试
             mesh.visible = false
             this.render()
         })

@@ -4,7 +4,7 @@
       <div class="station__bar">
         <div class="station__patient"><strong>{{ patient.patientName }}</strong><span>{{ gender }}，{{ age }}</span><span>病例号 {{ patient.id }}</span></div>
         <div class="station__tools">
-          <label class="station__switch" title="快捷键 S"><el-switch :value="overlay" :disabled="switching || !loaded" @change="setOverlay" />显示分割结果</label>
+          <label class="station__switch" title="快捷键 S"><el-switch v-model="overlay" :disabled="!loaded" />显示分割结果</label>
           <label class="station__tone">亮度<el-slider v-model="brightness" :min="50" :max="200" :show-tooltip="false" /></label>
           <label class="station__tone">对比度<el-slider v-model="contrast" :min="50" :max="250" :show-tooltip="false" /></label>
           <button type="button" @click="reset">复位</button>
@@ -15,12 +15,12 @@
     </template>
 
     <div v-if="error" class="station__error">
-      <strong>影像没有读取出来</strong><p>{{ error }}</p><button type="button" @click="load">重新读取</button>
+      <strong>影像没有读取出来</strong><p>{{ error }}</p><button type="button" @click="retry">重新读取</button>
     </div>
-    <div v-else v-loading="loading" element-loading-background="rgba(32, 39, 46, .85)" class="station__grid">
-      <slice-viewport v-for="key in order" :key="key" :class="'station__' + (key === mainKey ? 'main' : 'sub')" :plane="planes[key]" :main="key === mainKey"
+    <div v-show="!error" class="station__grid">
+      <slice-viewport v-for="key in order" :key="key + attempt" :class="'station__' + (key === mainKey ? 'main' : 'sub')" :plane="planes[key]" :main="key === mainKey"
         :urls="urls[key]" :value="position[key]" :cross="cross(key)" :tone="tone" @input="move({ [key]: $event })"
-        @locate="move(locate(key, $event))" @enlarge="mainKey = key" />
+        @locate="move(locate(key, $event))" @enlarge="mainKey = key" @failed="explain" />
       <section class="station__sub station__volume">
         <header><h3>三平面</h3><span>拖动旋转，滚轮缩放</span></header>
         <div ref="volume" class="station__scene"><p v-if="no3d">这个浏览器没有开启 WebGL，无法显示三平面视图</p></div>
@@ -31,14 +31,13 @@
 </template>
 
 <script>
-import { changePicUrl, downloadPic, getPicUrl } from '@/api/segment'
+import { downloadSlice, sliceUrl } from '@/api/segment'
 import { formatAge, formatGender, saveBlob } from '@/util/format'
 import SliceViewport from './sliceViewport'
 import { crosshair, locate, PLANES } from './geometry'
 import { TriPlanar } from './triPlanar'
 
 const KEYS = Object.keys(PLANES)
-const EMPTY = { se: [], seSide: [], seFont: [] }
 const CENTER = { se: 77, seSide: 120, seFont: 120 }
 
 export default {
@@ -51,11 +50,9 @@ export default {
       planes: PLANES,
       mainKey: 'se',
       position: { ...CENTER },
-      urls: EMPTY,
       overlay: true,
-      switching: false,
-      loading: false,
       error: '',
+      attempt: 0,
       brightness: 100,
       contrast: 100,
       no3d: false
@@ -64,7 +61,14 @@ export default {
   computed: {
     gender() { return formatGender(this.patient.patientGender) },
     age() { return formatAge(this.patient.patientAge) },
-    loaded() { return this.urls.se.length > 0 },
+    loaded() { return Boolean(this.patient.slices) && !this.error },
+    urls() {
+      const { slices } = this.patient
+      return KEYS.reduce((set, key) => ({
+        ...set,
+        [key]: slices ? Array.from({ length: PLANES[key].count }, (_, i) => sliceUrl(slices, key, i, !this.overlay)) : []
+      }), {})
+    },
     order() { return [this.mainKey, ...KEYS.filter(key => key !== this.mainKey)] },
     tone() { return `brightness(${this.brightness}%) contrast(${this.contrast}%)` }
   },
@@ -80,44 +84,28 @@ export default {
       this.patient = patient
       this.mainKey = 'se'
       this.reset()
+      this.overlay = true
+      this.error = ''
       this.visible = true
       window.addEventListener('keydown', this.keydown)
-      this.load()
     },
-    async load() {
-      const patient = this.patient
-      this.loading = true
-      this.error = ''
-      this.urls = EMPTY
-      this.sets = {}
-      this.overlay = true
+    // 有一张切片没读出来时，用普通请求再取一次来得到原因。登录过期会转到登录页
+    async explain(url) {
+      if (this.explaining || this.error) return
+      this.explaining = true
+      const { patient } = this
       try {
-        const data = await getPicUrl(patient.imgPath)
-        if (patient !== this.patient || !this.visible) return
-        this.urls = this.sets.segmented = { se: data.seList || [], seFont: data.seFontList || [], seSide: data.seSideList || [] }
+        await downloadSlice(url)
       } catch (error) {
         if (patient === this.patient) this.error = error.message
       } finally {
-        if (patient === this.patient) this.loading = false
+        this.explaining = false
       }
     },
-    async setOverlay(on) {
-      if (this.switching || !this.loaded) return
-      const patient = this.patient
-      this.switching = true
-      try {
-        if (!on && !this.sets.original) {
-          const lists = await Promise.all(KEYS.map(key => changePicUrl(patient.imgPath + '/original', key)))
-          if (patient !== this.patient) return
-          this.sets.original = KEYS.reduce((set, key, i) => ({ ...set, [key]: lists[i] || [] }), {})
-        }
-        this.urls = on ? this.sets.segmented : this.sets.original
-        this.overlay = on
-      } catch (error) {
-        this.$message.error('原始影像没有读取出来：' + error.message)
-      } finally {
-        this.switching = false
-      }
+    retry() {
+      this.error = ''
+      this.attempt++
+      this.sync3d()
     },
     move(change) { this.position = { ...this.position, ...change } },
     reset() {
@@ -133,7 +121,7 @@ export default {
         const last = this.urls[this.mainKey].length - 1
         this.move({ [this.mainKey]: Math.min(last, Math.max(0, this.position[this.mainKey] + step)) })
       } else if (event.key.toLowerCase() === 's' && !event.metaKey && !event.ctrlKey && !event.altKey) {
-        this.setOverlay(!this.overlay)
+        if (this.loaded) this.overlay = !this.overlay
       }
     },
     start3d() {
@@ -149,10 +137,9 @@ export default {
       if (this.engine) KEYS.forEach(key => this.engine.setSlice(key, this.position[key], this.urls[key][this.position[key]]))
     },
     async download() {
-      const name = `image_${this.position[this.mainKey]}.png`
-      const root = this.patient.imgPath + (this.overlay ? '' : '/original')
+      const index = this.position[this.mainKey]
       try {
-        saveBlob(await downloadPic(`${root}/${this.mainKey}/${name}`, name), `${this.patient.patientName}_${PLANES[this.mainKey].name}_${name}`)
+        saveBlob(await downloadSlice(this.urls[this.mainKey][index]), `${this.patient.patientName}_${PLANES[this.mainKey].name}_image_${index}.png`)
       } catch (error) {
         this.$message.error('没有下载：' + error.message)
       }
@@ -161,7 +148,6 @@ export default {
       window.removeEventListener('keydown', this.keydown)
       if (this.engine) this.engine.dispose()
       this.engine = null
-      this.urls = EMPTY
       this.patient = {}
     }
   }

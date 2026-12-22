@@ -1,6 +1,6 @@
 const useMock = process.env.BRAINU_MOCK === '1'
-// 联调本机后端：BRAINU_API=http://127.0.0.1:8000/api npm run serve
-const api = process.env.BRAINU_API || 'https://brainu.nexuracloud.cn/api'
+// 后端不在本机时：BRAINU_API=https://主机/api npm run serve
+const api = process.env.BRAINU_API || 'http://127.0.0.1:8000/api'
 
 module.exports = {
     devServer: {

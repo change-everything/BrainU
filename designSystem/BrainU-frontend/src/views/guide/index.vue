@@ -10,7 +10,7 @@
           <div><dt>T1</dt><dd>Case001_T1.mha</dd></div>
           <div><dt>T1c</dt><dd>Case001_T1c.mha</dd></div>
           <div><dt>T2</dt><dd>Case001_T2.mha</dd></div>
-          <div><dt>标注 OT</dt><dd>Case001_OT.mha，可选，有的话会在推理日志里记录 Dice</dd></div>
+          <div><dt>标注 OT</dt><dd>Case001_OT.mha，可选，有的话会在后端日志里记录 Dice</dd></div>
         </dl>
       </li>
       <li>

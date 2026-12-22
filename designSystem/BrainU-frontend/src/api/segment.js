@@ -11,44 +11,41 @@ export function uploadFile(files, onProgress) {
     })
 }
 
-export function getPicUrl(path) {
-    return request({
-        url: 'tumor/segment/previewPicUrl',
-        method: 'GET',
-        params: {
-            'rootPath': path
-        }
-    })
+// 一张切片的地址，base 是病例的 slices 字段。<img> 不能带请求头，后端对这类地址改看登录 cookie
+export function sliceUrl(base, view, index, original) {
+    return `${base}/${original ? 'original' : 'result'}/${view}/${index}`
 }
 
-export function changePicUrl(path, key) {
+export function downloadSlice(url) {
     return request({
-        url: 'tumor/segment/changePicUrl/' + key,
+        url,
+        baseURL: '', // 地址里已经有 /api
         method: 'GET',
-        params: {
-            'rootPath': path
-        }
-    })
-}
-
-export function downloadPic(bucketFileName, originalFilename) {
-    return request({
-        url: 'tumor/segment/downloadFile',
-        method: 'GET',
-        params: {
-            'bucketFileName': bucketFileName,
-            'originalFilename': originalFilename
-        },
         timeout: 0,
         responseType: 'blob'
     })
 }
 
-export function segment(modelId, patientId) {
+// 开始分割后立即返回任务，再用任务 id 查询进度
+export function startSegmentJob(modelId, patientId) {
     return request({
         url: 'tumor/segment/' + modelId + '/' + patientId,
-        method: 'GET',
-        timeout: 1800000 // 与后端 brainu.ai.read-timeout 一致
+        method: 'POST'
+    })
+}
+
+export function getSegmentJob(jobId) {
+    return request({
+        url: 'tumor/segment/jobs/' + jobId,
+        method: 'GET'
+    })
+}
+
+// 正在进行的任务，没有时为 null
+export function getCurrentJob() {
+    return request({
+        url: 'tumor/segment/jobs/current',
+        method: 'GET'
     })
 }
 

@@ -36,7 +36,7 @@
 <script>
 import { getDoctorId, removeToken } from '@/util/auth'
 import { formatDate, formatElapsed } from '@/util/format'
-import { segmentJob } from '@/util/segmentJob'
+import { resumeSegment, segmentJob } from '@/util/segmentJob'
 import { getAllNotify } from '@/api/segment'
 import BrandMark from '@/components/BrandMark'
 
@@ -71,6 +71,7 @@ export default {
   },
   created() {
     this.loadNotices()
+    resumeSegment()
     this.timer = setInterval(() => { this.now = Date.now() }, 1000)
   },
   beforeDestroy() { clearInterval(this.timer) },
