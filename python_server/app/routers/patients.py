@@ -22,7 +22,7 @@ class PatientOut(Schema):
     update_time: Millis
     is_handle: int
     handle_by_name: str | None = None
-    slices: str | None = None  # 切片地址的开头，后面接 /{layer}/{view}/{index}
+    slices: str | None = None  # 切片地址的开头，后面接 /{layer}/{view}/{index}，3D 模型接 /surfaces
 
 
 class PatientIn(Schema):

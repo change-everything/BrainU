@@ -26,6 +26,11 @@ export function downloadSlice(url) {
     })
 }
 
+// 脑和肿瘤的 3D 模型（GLB）。后端在第一次读取时生成
+export function getSurfaces(base) {
+    return downloadSlice(`${base}/surfaces`)
+}
+
 // 开始分割后立即返回任务，再用任务 id 查询进度
 export function startSegmentJob(modelId, patientId) {
     return request({

@@ -2,65 +2,12 @@
 # @description: todo
 # @author: peiYP
 
-import os
 import torch
 from torch.utils.data import Dataset
 import numpy as np
 
+from data_loader.volumes import MODALS, InputError, find_files, load_volume
 from src.utils import *
-
-
-# 模态顺序，与训练时一致。Multi_Unet 的四个编码器依次对应它们，不能依赖文件的排列顺序
-MODALS = ('Flair', 'T1', 'T1c', 'T2')
-VOLUME_SHAPE = (155, 240, 240)
-
-
-class InputError(Exception):
-    """影像文件不符合要求，message 会显示给医生"""
-
-
-def modal_of(name):
-    """按文件名识别模态，区分大小写"""
-    if 'Flair' in name:
-        return 'Flair'
-    if 'T1c' in name:
-        return 'T1c'
-    if 'T1' in name:
-        return 'T1'
-    if 'T2' in name:
-        return 'T2'
-    if 'OT.' in name:
-        return 'OT'
-    return None
-
-
-def find_files(folder):
-    """
-    :param folder: 病例文件夹
-    :return: {模态: 文件路径}，有标注时包含 OT
-    """
-    found = {}
-    for name in sorted(os.listdir(folder)):
-        modal = modal_of(name) if name.lower().endswith('.mha') else None
-        if modal in found:
-            raise InputError(f'有多个文件都像 {modal}，请只保留同一次扫描的文件后重新导入')
-        if modal:
-            found[modal] = os.path.join(folder, name)
-    missing = [modal for modal in MODALS if modal not in found]
-    if missing:
-        raise InputError('缺少 ' + '、'.join(missing) + ' 影像，请补齐后重新导入')
-    return found
-
-
-def load_volume(modal, path):
-    try:
-        volume = load_mha_as_array(path)
-    except RuntimeError as error:
-        raise InputError(f'{modal} 文件读不出来，可能已损坏') from error
-    if volume.shape != VOLUME_SHAPE:
-        size = ' × '.join(str(n) for n in reversed(volume.shape))
-        raise InputError(f'{modal} 的尺寸是 {size}，目前只支持 240 × 240 × 155')
-    return volume
 
 
 class DataLoaderSelf(Dataset):

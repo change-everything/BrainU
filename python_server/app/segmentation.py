@@ -8,7 +8,8 @@ import torch
 
 from app import storage
 from app.config import get_settings
-from data_loader.data_loader_self import DataLoaderSelf, InputError, find_files
+from data_loader.data_loader_self import DataLoaderSelf
+from data_loader.volumes import InputError, find_files
 from src.utils import cal_subject_dice_whole_tumor, norm_vol, one_hot_reverse, save_array_as_mha
 from unet.multi_unet2d import Multi_Unet
 from unet.unet2d import UNet2D

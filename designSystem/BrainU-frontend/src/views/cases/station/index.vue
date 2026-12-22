@@ -8,7 +8,8 @@
           <label class="station__tone">亮度<el-slider v-model="brightness" :min="50" :max="200" :show-tooltip="false" /></label>
           <label class="station__tone">对比度<el-slider v-model="contrast" :min="50" :max="250" :show-tooltip="false" /></label>
           <button type="button" @click="reset">复位</button>
-          <button type="button" :disabled="!loaded" @click="download">下载当前切片</button>
+          <button v-if="mainKey === 'volume'" type="button" :disabled="surfaceState !== 'ready'" @click="downloadSurfaces">下载 3D 模型</button>
+          <button v-else type="button" :disabled="!loaded" @click="download">下载当前切片</button>
           <button type="button" class="station__close" @click="visible = false">关闭</button>
         </div>
       </div>
@@ -21,9 +22,23 @@
       <slice-viewport v-for="key in order" :key="key + attempt" :class="'station__' + (key === mainKey ? 'main' : 'sub')" :plane="planes[key]" :main="key === mainKey"
         :urls="urls[key]" :value="position[key]" :cross="cross(key)" :tone="tone" @input="move({ [key]: $event })"
         @locate="move(locate(key, $event))" @enlarge="mainKey = key" @failed="explain" />
-      <section class="station__sub station__volume">
-        <header><h3>三平面</h3><span>拖动旋转，滚轮缩放</span></header>
-        <div ref="volume" class="station__scene"><p v-if="no3d">这个浏览器没有开启 WebGL，无法显示三平面视图</p></div>
+      <section class="station__volume" :class="mainKey === 'volume' ? 'station__main' : 'station__sub'">
+        <header>
+          <h3>3D 模型</h3><span>拖动旋转，滚轮缩放</span>
+          <button v-if="mainKey !== 'volume'" type="button" @click="mainKey = 'volume'">放大</button>
+        </header>
+        <div ref="volume" class="station__scene">
+          <p v-if="no3d">这个浏览器没有开启 WebGL，无法显示 3D 模型</p>
+          <p v-else-if="surfaceState === 'loading'" role="status">正在生成 3D 模型，第一次需要几秒</p>
+          <p v-else-if="surfaceState === 'failed'" role="status">3D 模型没有生成：{{ surfaceError }}<button type="button" @click="loadSurfaces">重试</button></p>
+        </div>
+        <div v-if="mainKey === 'volume' && surfaceState === 'ready'" class="station__layers">
+          <label class="station__tone">脑的不透明度<el-slider v-model="brainOpacity" :min="0" :max="100" :show-tooltip="false" aria-label="脑的不透明度" /></label>
+          <label v-for="region in regions" :key="region.name">
+            <input v-model="layers[region.name]" type="checkbox" :disabled="!overlay"><i :style="{ background: region.color }"></i>{{ region.label }}
+          </label>
+          <label><input v-model="layers.planes" type="checkbox">切片</label>
+        </div>
       </section>
     </div>
     <p class="station__help">滚轮或 ↑ ↓ 翻层，在图上点按或拖动可让其他方向跳到同一位置，S 键切换分割结果，Esc 关闭</p>
@@ -31,14 +46,22 @@
 </template>
 
 <script>
-import { downloadSlice, sliceUrl } from '@/api/segment'
+import { downloadSlice, getSurfaces, sliceUrl } from '@/api/segment'
 import { formatAge, formatGender, saveBlob } from '@/util/format'
 import SliceViewport from './sliceViewport'
 import { crosshair, locate, PLANES } from './geometry'
-import { TriPlanar } from './triPlanar'
+import { BrainScene } from './brainScene'
 
 const KEYS = Object.keys(PLANES)
 const CENTER = { se: 77, seSide: 120, seFont: 120 }
+// 名称与后端 surfaces.py 一致，颜色与切片一致
+const REGIONS = [
+  { name: 'necrosis', label: '坏死', color: 'rgb(255, 69, 0)' },
+  { name: 'tumor', label: '增强和非增强肿瘤', color: 'rgb(240, 230, 140)' },
+  { name: 'edema', label: '水肿', color: 'rgb(127, 255, 0)' }
+]
+const BRAIN_OPACITY = 15
+const LAYERS = { necrosis: true, tumor: true, edema: true, planes: false }
 
 export default {
   name: 'Station',
@@ -55,7 +78,12 @@ export default {
       attempt: 0,
       brightness: 100,
       contrast: 100,
-      no3d: false
+      no3d: false,
+      surfaceState: '', // loading、ready、failed
+      surfaceError: '',
+      surfaceNames: [],
+      brainOpacity: BRAIN_OPACITY,
+      layers: { ...LAYERS }
     }
   },
   computed: {
@@ -69,12 +97,16 @@ export default {
         [key]: slices ? Array.from({ length: PLANES[key].count }, (_, i) => sliceUrl(slices, key, i, !this.overlay)) : []
       }), {})
     },
-    order() { return [this.mainKey, ...KEYS.filter(key => key !== this.mainKey)] },
+    order() { return [...KEYS.filter(key => key === this.mainKey), ...KEYS.filter(key => key !== this.mainKey)] },
+    regions() { return REGIONS.filter(region => this.surfaceNames.includes(region.name)) },
     tone() { return `brightness(${this.brightness}%) contrast(${this.contrast}%)` }
   },
   watch: {
     position: 'sync3d',
-    urls: 'sync3d'
+    urls: 'sync3d',
+    overlay: 'syncLayers',
+    brainOpacity: 'syncLayers',
+    layers: { deep: true, handler: 'syncLayers' }
   },
   beforeDestroy() { this.release() },
   methods: {
@@ -111,6 +143,8 @@ export default {
     reset() {
       this.position = { ...CENTER }
       this.brightness = this.contrast = 100
+      this.brainOpacity = BRAIN_OPACITY
+      this.layers = { ...LAYERS }
       if (this.engine) this.engine.reset()
     },
     keydown(event) {
@@ -118,8 +152,8 @@ export default {
       const onSlider = event.target.closest && event.target.closest('.el-slider')
       if (step && !onSlider && this.loaded) {
         event.preventDefault()
-        const last = this.urls[this.mainKey].length - 1
-        this.move({ [this.mainKey]: Math.min(last, Math.max(0, this.position[this.mainKey] + step)) })
+        const key = this.mainKey === 'volume' ? 'se' : this.mainKey
+        this.move({ [key]: Math.min(this.urls[key].length - 1, Math.max(0, this.position[key] + step)) })
       } else if (event.key.toLowerCase() === 's' && !event.metaKey && !event.ctrlKey && !event.altKey) {
         if (this.loaded) this.overlay = !this.overlay
       }
@@ -127,11 +161,39 @@ export default {
     start3d() {
       if (this.engine || !this.$refs.volume) return
       try {
-        this.engine = new TriPlanar(this.$refs.volume)
-        this.sync3d()
+        this.engine = new BrainScene(this.$refs.volume)
       } catch (error) {
         this.no3d = true
+        return
       }
+      this.sync3d()
+      this.loadSurfaces()
+    },
+    // 模型读取出来之前，或者没能生成时，先用三张切片代替
+    async loadSurfaces() {
+      const { engine, patient } = this
+      if (!patient.slices) return
+      this.surfaceState = 'loading'
+      this.syncLayers()
+      try {
+        const file = await getSurfaces(patient.slices)
+        const names = await engine.addSurfaces(await file.arrayBuffer())
+        if (engine !== this.engine) return
+        this.surfaceFile = file
+        this.surfaceNames = names
+        this.surfaceState = 'ready'
+        this.syncLayers()
+      } catch (error) {
+        if (engine !== this.engine) return
+        this.surfaceError = error.message
+        this.surfaceState = 'failed'
+      }
+    },
+    syncLayers() {
+      if (!this.engine) return
+      const surfaces = { brain: this.brainOpacity / 100 }
+      REGIONS.forEach(({ name }) => { surfaces[name] = this.overlay && this.layers[name] })
+      this.engine.setLayers(this.surfaceState !== 'ready' || this.layers.planes, surfaces)
     },
     sync3d() {
       if (this.engine) KEYS.forEach(key => this.engine.setSlice(key, this.position[key], this.urls[key][this.position[key]]))
@@ -144,10 +206,13 @@ export default {
         this.$message.error('没有下载：' + error.message)
       }
     },
+    downloadSurfaces() { saveBlob(this.surfaceFile, `${this.patient.patientName}_3D模型.glb`) },
     release() {
       window.removeEventListener('keydown', this.keydown)
       if (this.engine) this.engine.dispose()
-      this.engine = null
+      this.engine = this.surfaceFile = null
+      this.surfaceState = ''
+      this.surfaceNames = []
       this.patient = {}
     }
   }
@@ -186,8 +251,24 @@ export default {
   min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: #000; border-radius: var(--film-radius);
   header { display: flex; align-items: baseline; gap: 10px; padding: 8px 14px 4px; color: var(--room-ink-soft); font-size: 12px; }
   h3 { color: var(--room-ink); font-size: 14px; }
+  header button { margin-left: auto; padding: 2px 6px; color: var(--room-ink); background: none; border: 0; border-radius: 3px; cursor: pointer; &:hover { background: var(--room-raised); } }
+  &.station__main header { padding: 12px 16px 6px; font-size: 13px; h3 { font-size: 16px; } }
 }
-.station__scene { position: relative; flex: 1; min-height: 0; overflow: hidden; canvas { position: absolute; inset: 0; display: block; cursor: grab; } p { padding: 24px; color: var(--room-ink-soft); font-size: 13px; text-align: center; } }
+.station__layers {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 22px; padding: 10px 16px 14px; font-size: 13px;
+  label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+  input { width: 15px; height: 15px; margin: 0; accent-color: var(--locator); cursor: inherit; }
+  i { width: 10px; height: 10px; border-radius: 2px; }
+  .station__tone { gap: 14px; }
+  .el-slider__runway { height: 4px; margin: 0; background: var(--room-line); }
+  .el-slider__bar { height: 4px; background: var(--locator); }
+  .el-slider__button-wrapper { top: -16px; }
+  .el-slider__button { width: 12px; height: 12px; background: #000; border-color: var(--locator); }
+}
+.station__scene { position: relative; flex: 1; min-height: 0; overflow: hidden; canvas { position: absolute; inset: 0; display: block; cursor: grab; }
+  p { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; padding: 8px 14px 10px; color: var(--room-ink-soft); background: rgba(0, 0, 0, .75); font-size: 12px; text-align: center; }
+  p button { margin-left: 8px; padding: 0; color: var(--locator); background: none; border: 0; cursor: pointer; }
+}
 .station__help { padding: 6px 8px 0; color: var(--room-ink-soft); font-size: 12px; }
 .station__error { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--room-ink-soft); strong { color: var(--room-ink); font-size: 18px; } button { margin-top: 16px; height: 36px; padding: 0 16px; color: var(--room-ink); background: var(--room-raised); border: 1px solid var(--room-line); border-radius: 4px; cursor: pointer; } }
 
@@ -196,6 +277,6 @@ export default {
   .station__bar { position: relative; }
   .station__patient { padding-right: 72px; }
   .station__close { position: absolute; top: 10px; right: 16px; }
-  .station__grid { flex: none; grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: min(92vw, 420px); .station__main, .station__sub { grid-column: 1; grid-row: auto; } }
+  .station__grid { flex: none; grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: min(92vw, 420px); .station__main, .station__sub { grid-column: 1; grid-row: auto; } .station__main { order: -1; } }
 }
 </style>

@@ -54,7 +54,7 @@ function chunk(type, data) {
     return out
 }
 
-module.exports = function slicePng(plane, index, overlay, seed) {
+function slicePng(plane, index, overlay, seed) {
     const tumor = TUMORS[seed % TUMORS.length]
     const raw = Buffer.alloc((SIZE * 3 + 1) * SIZE)
     for (let row = 0; row < SIZE; row++) {
@@ -78,3 +78,5 @@ module.exports = function slicePng(plane, index, overlay, seed) {
         chunk('IHDR', header), chunk('IDAT', zlib.deflateSync(raw, { level: 1 })), chunk('IEND', Buffer.alloc(0))
     ])
 }
+
+module.exports = { COLORS, sample, slicePng, TUMORS }

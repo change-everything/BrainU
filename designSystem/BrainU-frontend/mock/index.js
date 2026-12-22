@@ -1,5 +1,6 @@
 // 界面预览用的模拟后端，接口路径和返回格式与 python_server 一致。数据都是编造的，重启后还原。
-const slicePng = require('./phantom')
+const { slicePng } = require('./phantom')
+const surfaces = require('./surfaces')
 
 const DAY = 86400000
 const SEGMENT_MS = 8000
@@ -97,6 +98,7 @@ module.exports = function mock(app) {
         const { seed, layer, view, index } = req.params
         res.set('Cache-Control', 'private, max-age=3600').type('png').send(slicePng(view, Number(index), layer === 'result', Number(seed)))
     })
+    app.get('/api/tumor/segment/slices/:id/demo:seed/surfaces', wait(1200), (req, res) => res.type('model/gltf-binary').send(surfaces(Number(req.params.seed))))
     app.get('/api/tumor/segment/downloadTumor', (req, res) => res.type('application/octet-stream').send(Buffer.from('mock mha')))
     // “罗建国”固定失败，用来预览出错时的界面
     let job = null
