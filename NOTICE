@@ -1,0 +1,7 @@
+Required Notice: Copyright 2024-2026 PeiYP (https://github.com/change-everything/BrainU)
+
+BrainU is licensed under the PolyForm Noncommercial License 1.0.0, see LICENSE.md.
+
+The files in python_server/models/monai-brats are not covered by that license.
+They are the unmodified brats_mri_segmentation weights published by the MONAI
+Consortium under the Apache License 2.0, see the LICENSE file in that folder.
