@@ -4,7 +4,7 @@ import os
 import numpy as np
 import SimpleITK as sitk
 
-# 模态顺序，与训练时一致。Multi_Unet 的四个编码器依次对应它们，不能依赖文件的排列顺序
+# 读入后的模态顺序，segresnet.py 的 CHANNELS 按它取通道，不能依赖文件的排列顺序
 MODALS = ('Flair', 'T1', 'T1c', 'T2')
 VOLUME_SHAPE = (155, 240, 240)
 
