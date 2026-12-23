@@ -19,7 +19,7 @@ export function getDoctorId() {
   try {
     const payload = (getToken() || '').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
     return JSON.parse(atob(payload)).sub || ''
-  } catch (error) {
+  } catch {
     return ''
   }
 }

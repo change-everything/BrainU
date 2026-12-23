@@ -1,11 +1,13 @@
-<template>
-  <div id="app">
-    <router-view></router-view>
-  </div>
-</template>
-
-<script>
-export default {
-  name: 'App'
-}
+<script setup>
+import { ConfigProvider } from 'reka-ui'
+import ConfirmHost from '@/components/ConfirmHost.vue'
+import ToastHost from '@/components/ToastHost.vue'
 </script>
+
+<template>
+  <ConfigProvider locale="zh-CN" :scroll-body="false">
+    <RouterView />
+    <ConfirmHost />
+    <ToastHost />
+  </ConfigProvider>
+</template>

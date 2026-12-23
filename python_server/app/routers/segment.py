@@ -3,11 +3,11 @@ import uuid
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Form, Request, UploadFile
+from fastapi import APIRouter, Form, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 
-from app import storage, surfaces
+from app import stats, storage, surfaces
 from app.api import ApiError, ok
 from app.config import get_settings
 from app.db import BrainFile, Model, Notice, Patient, Session, now
@@ -101,15 +101,33 @@ def get_slice(patient_id: int, version: str, layer: Literal["result", "original"
     return FileResponse(file, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
 
 
-@router.get("/slices/{patient_id}/{version}/surfaces", response_class=FileResponse)
-def get_surfaces(patient_id: int, version: str):
-    """脑和肿瘤的 3D 模型，GLB 格式。第一次读取时生成，需要几秒"""
+def _find_case(patient_id, version):
+    """:return: 切片文件夹、病例文件夹"""
     with Session() as session:
         root, upload_path = session.execute(
             select(Patient.img_path, BrainFile.upload_path).join(BrainFile, BrainFile.patient_id == Patient.id, isouter=True)
             .where(Patient.id == patient_id)).one_or_none() or (None, None)
     if not root or root.rsplit("/", 1)[-1] != version or not storage.folder_of(root).is_dir():
         raise ApiError("服务器上没有这个病例的切片，请刷新后重试")
+    return root, upload_path
+
+
+@router.get("/slices/{patient_id}/{version}/stats")
+def get_stats(patient_id: int, version: str, response: Response):
+    """肿瘤各区域的体积（毫升）和三个方向上每一层的面积（平方厘米）。第一次读取时计算"""
+    root, upload_path = _find_case(patient_id, version)
+    try:
+        result = stats.find_or_measure(root, upload_path)
+    except InputError as error:
+        raise ApiError(str(error)) from error
+    response.headers["Cache-Control"] = "private, max-age=3600"
+    return ok(result)
+
+
+@router.get("/slices/{patient_id}/{version}/surfaces", response_class=FileResponse)
+def get_surfaces(patient_id: int, version: str):
+    """脑和肿瘤的 3D 模型，GLB 格式。第一次读取时生成，需要几秒"""
+    root, upload_path = _find_case(patient_id, version)
     try:
         file = surfaces.find_or_build(root, upload_path)
     except (InputError, storage.StorageError) as error:

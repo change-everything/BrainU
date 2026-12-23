@@ -1,33 +1,21 @@
-import Vue from 'vue'
-import VueRouter from 'vue-router'
+import { createRouter, createWebHistory } from 'vue-router'
 import { getToken } from '@/util/auth'
 
-Vue.use(VueRouter)
-
-const Index = () => import(/* webpackChunkName: "layout" */ '../views/index')
-const Login = () => import(/* webpackChunkName: "auth" */ '../views/login')
-const Cases = () => import(/* webpackChunkName: "cases" */ '../views/cases/index')
-const ImportCase = () => import(/* webpackChunkName: "import" */ '../views/import/index')
-const Models = () => import(/* webpackChunkName: "management" */ '../views/model/index')
-const Doctors = () => import(/* webpackChunkName: "management" */ '../views/doctor/index')
-const Guide = () => import(/* webpackChunkName: "guide" */ '../views/guide/index')
-
-const router = new VueRouter({
-    mode: 'history',
-    scrollBehavior: () => ({ y: 0 }),
+const router = createRouter({
+    history: createWebHistory(),
     routes: [
-        { path: '/login', component: Login, meta: { title: '登录' } },
+        { path: '/login', component: () => import('@/views/LoginPage.vue'), meta: { title: '登录' } },
         {
             path: '/',
-            component: Index,
+            component: () => import('@/views/AppShell.vue'),
             redirect: '/cases',
             meta: { requiresAuth: true },
             children: [
-                { path: '/cases', component: Cases, meta: { title: '病例' } },
-                { path: '/import', component: ImportCase, meta: { title: '导入影像' } },
-                { path: '/models', component: Models, meta: { title: '模型' } },
-                { path: '/doctors', component: Doctors, meta: { title: '医生' } },
-                { path: '/guide', component: Guide, meta: { title: '使用说明' } }
+                { path: '/cases', component: () => import('@/views/cases/CasesPage.vue'), meta: { title: '病例' } },
+                { path: '/import', component: () => import('@/views/ImportPage.vue'), meta: { title: '导入影像' } },
+                { path: '/models', component: () => import('@/views/ModelsPage.vue'), meta: { title: '模型' } },
+                { path: '/doctors', component: () => import('@/views/DoctorsPage.vue'), meta: { title: '医生' } },
+                { path: '/guide', component: () => import('@/views/GuidePage.vue'), meta: { title: '使用说明' } }
             ]
         },
         // 旧地址
@@ -37,17 +25,18 @@ const router = new VueRouter({
         { path: '/modelManage', redirect: '/models' },
         { path: '/doctorManage', redirect: '/doctors' },
         { path: '/getStart', redirect: '/guide' },
-        { path: '*', redirect: '/cases' }
+        { path: '/:rest(.*)*', redirect: '/cases' }
     ]
 })
 
-router.beforeEach((to, from, next) => {
+router.beforeEach(to => {
     document.title = to.meta.title ? to.meta.title + ' - BrainU' : 'BrainU'
-    if (!to.matched.some(record => record.meta.requiresAuth) || getToken()) {
-        next()
-        return
-    }
-    next({ path: '/login', query: { redirect: to.fullPath } })
+    if (to.matched.some(record => record.meta.requiresAuth) && !getToken()) return { path: '/login', query: { redirect: to.fullPath } }
+})
+
+// 发布新版本后，旧页面里的分块文件已经不存在，重新打开目标页面即可
+router.onError((error, to) => {
+    if (/dynamically imported module|Importing a module script failed/i.test(error.message)) window.location.assign(to.fullPath)
 })
 
 export default router

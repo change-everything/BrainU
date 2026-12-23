@@ -1,0 +1,132 @@
+=== Me
+<div><p class="cap">周明远，工号 100001</p><button type="button" class="opt" @click="s.theme = s.theme === 'dark' ? 'light' : 'dark'"><ico :n="s.theme === 'dark' ? 'sun' : 'moon'" />{{ s.theme === 'dark' ? '用浅色界面' : '用深色界面' }}</button><button type="button" class="opt" @click="s.pop = ''; s.dialog = { type: 'logout' }"><ico n="out" />退出登录</button></div>
+---
+{ inject: ['s'] }
+=== Rail
+<nav class="rail" aria-label="主导航"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect x="8.5" y="8.5" width="31" height="31" rx="8" transform="rotate(45 24 24)" fill="var(--blue)"/><path d="M14.500 21v6M19.250 16.500v15M24 12.500v23M28.750 16.500v15M33.500 21v6" stroke="#fff" stroke-width="2.800" stroke-linecap="round"/></svg>
+  <button v-for="n in items" :key="n[0]" type="button" class="nav" :aria-current="s.page === n[0] ? 'page' : null" @click="act.go(n[0])"><ico :n="n[1]" />{{ n[2] }}</button>
+  <span class="gap"></span>
+  <button v-if="s.job" type="button" class="ring" :aria-label="'正在分割' + s.job.name" @click="act.go('cases'); act.tab('todo'); act.pick(s.job.id)"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" /><circle cx="20" cy="20" r="16" class="on" pathLength="100" :stroke-dasharray="s.job.layer / 155 * 100 + ' 100'" /></svg><b>{{ Math.round(s.job.layer / 155 * 100) }}</b></button>
+  <button type="button" class="nav bell" :class="{ lit: s.pop === 'notice' }" :aria-label="'待处理 ' + s.todo.length + ' 个'" @click.stop="s.pop = s.pop === 'notice' ? '' : 'notice'"><ico n="bell" /><i v-if="s.todo.length">{{ s.todo.length }}</i></button>
+  <button type="button" class="ava" aria-label="周明远的账号" @click.stop="s.pop = s.pop === 'me' ? '' : 'me'">周</button>
+  <div v-if="s.pop === 'notice'" class="pop side"><p class="cap">等待分割</p><button v-for="c in s.todo" :key="c.id" type="button" class="opt two" @click="act.go('cases'); act.tab('todo'); act.pick(c.id)"><span>{{ c.name }}</span><time>{{ c.created.slice(5, 10) }}</time></button></div>
+  <div v-if="s.pop === 'me'" class="pop side"><me /></div>
+</nav>
+---
+{ inject: ['s', 'act'], data: () => ({ items: [['cases', 'cases', '病例'], ['import', 'upload', '导入'], ['models', 'model', '模型'], ['doctors', 'doctor', '医生'], ['guide', 'guide', '说明']] }) }
+=== Login
+<div class="login" @pointermove="look"><div ref="art" class="login__art" role="img" aria-label="由扫描层组成的大脑，蓝色部分是肿瘤"></div>
+  <div class="login__brand"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8.5" y="8.5" width="31" height="31" rx="8" transform="rotate(45 24 24)" fill="var(--blue)"/><path d="M14.500 21v6M19.250 16.500v15M24 12.500v23M28.750 16.500v15M33.500 21v6" stroke="#fff" stroke-width="2.800" stroke-linecap="round"/></svg>BrainU</div>
+  <main class="login__main"><h1>脑肿瘤<br>分割平台</h1>
+    <form novalidate @submit.prevent="submit"><div class="pair" :class="{ bad: err }"><label :class="{ bad: at === 'id' }"><span>工号</span><input ref="id" v-model.trim="id" name="username" inputmode="numeric" autocomplete="username" @input="clear"></label><label :class="{ bad: at === 'pw' }"><span>密码</span><input ref="pw" v-model="pw" name="password" :type="see ? 'text' : 'password'" autocomplete="current-password" @input="clear"><button type="button" :aria-label="see ? '隐藏密码' : '显示密码'" :aria-pressed="String(see)" @click="see = !see"><ico :n="see ? 'eye' : 'eyeoff'" /></button></label></div>
+      <p class="login__err" role="alert">{{ err }}</p><button class="btn primary" type="submit" :disabled="busy"><i v-if="busy" class="spin"></i>{{ busy ? '正在登录' : '登录' }}</button></form></main>
+  <p class="login__fine small">用于教学和科研，未经医疗器械认证，不能作为诊断依据。</p><p class="login__cap small">一条线是一层扫描，蓝色是分割出的肿瘤</p></div>
+---
+{ inject: ['s', 'act'], data() { const bad = this.s.screen === 'login-error'; return { id: '100001', pw: '123456', see: false, busy: false, err: bad ? '工号或密码不正确' : '', at: '' } },
+  computed: { ink() { return this.s.theme === 'dark' ? { dark: 1, paper: '#0b0c0f', ink: '#d3d8e2', tip: '#8aa9ff', edema: '#5b82f7', core: '#7598ff', weight: this.w([.3, 1.75], [.4, 1.7], [.8, 2.3]) } : { paper: '#eef0f3', ink: '#14171e', tip: '#2759e6', edema: '#2759e6', core: '#2759e6', weight: this.w([.3, 1.9], [.45, 2.1], [1.1, 2.7]) } } },
+  watch: { ink(c) { if (this.e) this.e.paint(c) } },
+  mounted() {
+    const z = this.s.frozen, el = this.$refs.art; this.calm = z || matchMedia('(prefers-reduced-motion: reduce)').matches
+        this.e = createEngraving(el, { still: this.calm, yaw: -1.05, pitch: .2, gap: z ? 1.3 : .84, colors: this.ink,
+      place: (W, H) => { if (W <= 720) { const u = Math.min(W * .94 / 166, H * .36 / 129); return { x: W * .5, y: 70 + u * 62, unit: u } } const u = Math.max(3.7, Math.min(W * .59 / 166, H * .8 / 129)); return { x: Math.max(W * .665, 480 + u * 84), y: H * .5, unit: u } } })
+    if (z) { const i = new Image(); i.src = this.e.canvas.toDataURL(); i.style.cssText = 'width:100%;height:100%;display:block'; this.e.dispose(); this.e = null; el.appendChild(i) }
+  },
+  methods: { w(...a) { const m = this.s.frozen ? 1.5 : 1, [ink, edema, core] = a.map(x => x.map(v => v * m)); return { ink, edema, core } }, look(e) { if (this.calm || e.pointerType === 'touch') return; const r = this.$el.getBoundingClientRect(); this.e.look(-((e.clientX - r.left) / r.width - .5) * .34, ((e.clientY - r.top) / r.height - .5) * .1) }, clear() { this.err = ''; this.at = '' },
+    fail(at, text) { this.at = at; this.err = text; this.$refs[at].focus() },
+    submit() { if (this.busy) return; this.clear(); if (!this.id) return this.fail('id', '请输入医生工号'); if (!/^\d+$/.test(this.id)) return this.fail('id', '工号只包含数字'); if (!this.pw) return this.fail('pw', '请输入密码'); this.busy = true; this.t = setTimeout(() => { this.s.login = false }, 900) } },
+  beforeDestroy() { clearTimeout(this.t); if (this.e) this.e.dispose() } }
+=== Cases
+<div class="cases" :class="{ open: s.open }"><section class="list on-canvas"><header><h1 class="h1">病例</h1><btn size="s" kind="ghost" icon="plus" @click="act.go('import')">导入</btn><span class="rel only-m"><button type="button" class="ava" aria-label="周明远的账号" @click.stop="s.pop = s.pop === 'mine' ? '' : 'mine'">周</button><div v-if="s.pop === 'mine'" class="pop below-r"><me /></div></span></header>
+    <seg :value="s.tab" :options="[['todo', '待分割', s.todo.length], ['done', '已分割', s.done.length]]" @input="act.tab($event)" />
+    <div class="filt"><inp v-model="s.query" ph="按姓名查找" icon="search" /><pick v-if="s.tab === 'done'" v-model="s.doctor" ph="全部医生" clear :options="['周明远', '林知夏', '陈立']" /></div>
+    <div class="rows"><button v-for="c in list.slice(at * 10 - 10, at * 10)" :key="c.id" type="button" class="row" :aria-current="cur && cur.id === c.id ? 'true' : null" @click="act.pick(c.id)">
+        <span class="th" :class="{ blank: !c.done }"><slice v-if="c.done" :c="c" small :line="0" :fill=".6" /><ico v-else n="cases" /></span><span class="tx"><b>{{ c.name }}</b><span>{{ c.sex || '性别未填' }}，{{ c.age ? c.age + ' 岁' : '年龄未填' }}</span></span>
+        <span class="rt"><spec v-if="c.done" :layers="c.layers.ax" mini :peak="5.200" /><em v-else-if="s.job && s.job.id === c.id">分割中 {{ Math.round(s.job.layer / 155 * 100) }}%</em><em v-else-if="s.failed && s.failed.id === c.id" class="bad">没有完成</em><time>{{ (c.done ? c.updated : c.created).slice(5, 10) }}</time></span></button>
+      <div v-if="!list.length" class="empty"><template v-if="s.query || s.doctor"><b>{{ s.query ? '没有叫“' + s.query + '”的病例' : s.doctor + '还没有分割过病例' }}</b>换个条件，或清除条件看全部<btn size="s" @click="s.query = ''; s.doctor = ''">清除条件</btn></template><template v-else><b>没有等待分割的病例</b>导入影像后会出现在这里<btn size="s" @click="act.go('import')">导入影像</btn></template></div></div>
+    <div v-if="pages > 1" class="pager"><button type="button" :disabled="at === 1" aria-label="上一页" @click="page = at - 1"><ico n="left" /></button><button v-for="i in pages" :key="i" type="button" :aria-current="i === at ? 'page' : null" @click="page = i">{{ i }}</button><button type="button" :disabled="at === pages" aria-label="下一页" @click="page = at + 1"><ico n="right" /></button></div></section>
+  <main class="sheet"><template v-if="cur"><header class="bar"><btn class="back" kind="ghost" icon="left" aria-label="返回列表" @click="s.open = false" /><div class="who"><h2 class="h1">{{ cur.name }}</h2><span class="sub">{{ cur.sex || '性别未填' }}，{{ cur.age ? cur.age + ' 岁' : '年龄未填' }}</span></div>
+      <template v-if="cur.done"><btn class="wide" icon="download" @click="act.toast('已开始下载分割文件')">下载分割文件</btn><btn kind="primary" icon="full" @click="s.viewer = true">全屏阅片</btn></template>
+      <div class="rel"><btn kind="ghost" icon="more" aria-label="更多" @click.stop="s.pop = s.pop === 'more' ? '' : 'more'" /><div v-if="s.pop === 'more'" class="pop below-r"><button type="button" class="opt" @click="s.pop = ''; s.dialog = { type: 'patient' }"><ico n="edit" />修改患者信息</button><button v-if="cur.done" type="button" class="opt danger" @click="s.pop = ''; s.dialog = { type: 'remove' }"><ico n="trash" />删除病例</button></div></div></header>
+    <div class="body"><div class="left"><template v-if="cur.done"><div class="film t-dark" @wheel.prevent="act.move(s.layer + ($event.deltaY > 0 ? -1 : 1))"><slice v-if="s.view === 'slice'" :c="cur" :layer="s.layer" :show="s.show" :fill=".18" /><brain v-else :cut="true" :layer="s.layer" :show="s.show" :brain="45" :away="590" />
+            <seg v-model="s.view" class="onfilm" :options="[['slice', '切片'], ['3d', '3D']]" /><template v-if="s.view === 'slice'"><span class="or r">右</span><span class="or l">左</span></template></div>
+          <div class="scrub"><div class="scrub__sp"><spec :layers="cur.layers.ax" :value="s.layer" :show="s.show" scrub @input="act.move($event)" /></div><p class="small sub"><span>脚侧</span><b>第 {{ s.layer }} 层，共 155 层</b><span>头侧</span></p></div></template>
+        <div v-else-if="s.job && s.job.id === cur.id" class="wait"><div class="wait__sp"><spec :progress="s.job.layer" /></div><h3 class="h1">正在分割第 {{ s.job.layer }} 层，共 155 层</h3><p class="sub">已用 {{ s.job.sec }} 秒。可以离开这个页面，完成后会提示。</p></div>
+        <div v-else class="wait"><div class="wait__sp"><spec :progress="0" /></div><p v-if="s.failed && s.failed.id === cur.id" class="note-bar bad"><ico n="warn" />分割没有完成：{{ s.failed.text }}</p><h3 v-else class="h1">选一个模型开始分割</h3>
+          <div class="choose" role="radiogroup" aria-label="分割模型"><button v-for="m in s.models" :key="m.id" type="button" role="radio" :aria-checked="String(s.model === m.id)" @click="s.model = m.id"><span class="rad"></span><span><b>{{ m.name }}</b><span class="sub small">{{ m.about }}</span></span></button></div>
+          <btn kind="primary" size="l" :off="!!s.job" @click="act.start()">{{ s.failed && s.failed.id === cur.id ? '重新分割' : '开始分割' }}</btn><p v-if="s.job" class="small sub">{{ s.job.name }}正在分割，完成后才能开始下一个</p></div></div>
+      <aside class="info"><section v-if="cur.done"><h3>肿瘤体积</h3><p class="big">{{ sum }}<small>ml</small></p><regions :c="cur" :show="s.show" @toggle="s.show[$event] = !s.show[$event]" /></section>
+        <section><h3>患者</h3><dl><dt>电话</dt><dd>{{ cur.phone }}</dd><dt>身份证号</dt><dd>{{ id ? cur.card : cur.card.slice(0, 6) + '********' + cur.card.slice(-4) }}<button type="button" class="lk" @click="id = !id">{{ id ? '隐藏' : '显示' }}</button></dd><dt>病例号</dt><dd>{{ cur.no }}</dd></dl></section>
+        <section><h3>记录</h3><dl><dt>导入</dt><dd>{{ cur.created }}</dd><template v-if="cur.done"><dt>分割</dt><dd>{{ cur.updated }}</dd><dt>医生</dt><dd>{{ cur.doctor }}</dd></template></dl></section></aside></div></template>
+    <div v-else class="empty fill"><div class="sp"><spec :progress="0" /></div><b>没有选中病例</b>在左边选一个病例查看影像</div></main></div>
+---
+{ inject: ['s', 'act'], data: () => ({ id: false, page: 1 }), watch: { 's.tab'() { this.page = 1 }, 's.query'() { this.page = 1 }, 's.doctor'() { this.page = 1 } }, computed: { list() { return this.act.list() }, pages() { return Math.ceil(this.list.length / 10) }, at() { return Math.max(1, Math.min(this.page, this.pages)) }, cur() { return this.act.current() }, sum() { return this.cur.vol.reduce((a, b) => a + b, 0).toFixed(1) } } }
+=== Viewer
+<div class="viewer t-dark" tabindex="-1" @keydown.esc="s.viewer = false"><header><btn kind="ghost" icon="x" aria-label="关闭" @click="s.viewer = false" /><b class="h2">{{ c.name }}</b><span class="sub">{{ c.sex }}，{{ c.age }} 岁</span><span class="gap"></span>
+    <btn class="wide" icon="download" @click="act.toast(s.main === 'vol' ? '已开始下载 3D 模型' : '已开始下载这一层')">{{ s.main === 'vol' ? '下载 3D 模型' : '下载这一层' }}</btn><btn class="narrow" kind="ghost" icon="panel" aria-label="显示设置" @click="s.panel = !s.panel" /></header>
+  <div class="panes"><section v-for="p in order" :key="p[0]" class="pane" :class="{ main: s.main === p[0] }" @wheel.prevent="wheel(p[0], $event)" @click="s.main !== p[0] && (s.main = p[0])" @pointerdown="locate(p[0], $event)" @pointermove="locate(p[0], $event)"><brain v-if="p[0] === 'vol'" :cut="s.cut" :layer="s.layer" :show="visible" :brain="s.brain" :away="s.main === 'vol' ? 590 : 560" /><slice v-else :c="c" :plane="p[0]" :layer="p[0] === 'ax' ? s.layer : null" :show="s.show" :outline="s.outline" :fill="s.main === p[0] ? .16 : .24" :line="s.main === p[0] ? 1.800 : 1.300" :tone="`brightness(${s.bright}%) contrast(${s.contrast}%)`" :cross="cross(p[0])" />
+      <h2>{{ p[1] }}<span v-if="p[0] !== 'vol'">{{ at(p[0]) }}</span></h2><template v-if="p[2] && s.main === p[0]"><span class="or t">{{ p[2][0] }}</span><span class="or l">{{ p[2][1] }}</span><span class="or b">{{ p[2][2] }}</span><span class="or r">{{ p[2][3] }}</span></template></section></div>
+  <seg class="which" :value="s.main" :options="ALL.map(p => [p[0], p[3]])" @input="s.main = $event" />
+  <aside :class="{ show: s.panel }"><section><h3>肿瘤区域<sw v-model="s.outline" aria-label="显示分割结果" title="快捷键 S" /></h3><regions :c="c" :show="s.show" @toggle="s.show[$event] = !s.show[$event]" /></section>
+    <section v-if="s.main !== 'vol'"><h3>影像<button type="button" class="lk" @click="s.bright = 110; s.contrast = 105">复位</button></h3><label class="sl">亮度<rng v-model="s.bright" :min="50" :max="200" /></label><label class="sl">对比度<rng v-model="s.contrast" :min="50" :max="250" /></label></section>
+    <section v-else><h3>3D 模型</h3><div class="sl">切到当前层<span class="gap"></span><sw v-model="s.cut" aria-label="切到当前层" /></div><label class="sl">脑的浓淡<rng v-model="s.brain" :min="0" :max="100" /></label></section>
+    <p class="tips small">滚轮或方向键翻层<br>点小图放大<br>按 S 对比原始影像</p></aside>
+  <footer><p class="small"><b>{{ slider.name }}第 {{ slider.value }} 层</b><span class="sub">共 {{ slider.layers.n }} 层</span></p><div class="ft"><spec :layers="slider.layers" :value="slider.value" :show="s.show" scrub @input="set(slider.k, $event)" /></div></footer></div>
+---
+{ inject: ['s', 'act'], data: () => ({ ALL: [['ax', '轴位', ['前', '右', '后', '左'], '轴位'], ['sag', '矢状位', ['上', '前', '下', '后'], '矢状位'], ['cor', '冠状位', ['上', '右', '下', '左'], '冠状位'], ['vol', '3D 模型', null, '3D']] }),
+  computed: { c() { return this.act.current() }, order() { return this.ALL }, visible() { return this.s.outline ? this.s.show : { edema: false, core: false, necrosis: false } }, slider() { const k = this.s.main === 'vol' ? 'ax' : this.s.main; return { k, name: { ax: '轴位', sag: '矢状位', cor: '冠状位' }[k], layers: this.c.layers[k], value: { ax: this.s.layer, sag: this.s.x, cor: this.s.y }[k] } } },
+  methods: { at(k) { return `${{ ax: this.s.layer, sag: this.s.x, cor: this.s.y }[k]} / ${k === 'ax' ? 155 : 240}` }, set(k, v) { if (k === 'ax') this.act.move(v); else this.s[k === 'sag' ? 'x' : 'y'] = Math.max(1, Math.min(240, v)) }, wheel(k, e) { if (k === 'vol') return; this.set(k, { ax: this.s.layer, sag: this.s.x, cor: this.s.y }[k] + (e.deltaY > 0 ? -1 : 1)) },
+    cross(k) { const { x, y, layer } = this.s, z = .29 + (96 - layer) * .0058; return k === 'ax' ? { x: (x * 2 - 50) / 370, y: (y * 2 - 65) / 370 } : k === 'sag' ? { x: .45 + (y - 90) * .0058, y: z } : { x: .37 + (x - 100) * .0058, y: z } },
+    locate(k, e) { if (k === 'vol' || this.s.main !== k || !(e.buttons & 1)) return; const r = e.currentTarget.getBoundingClientRect(), m = Math.min(r.width, r.height) - 40 * r.width / e.currentTarget.offsetWidth, u = (e.clientX - r.left - (r.width - m) / 2) / m, v = (e.clientY - r.top - (r.height - m) / 2) / m, z = 96 - (v - .29) / .0058, n = q => Math.max(1, Math.min(240, Math.round(q)))
+      if (k === 'ax') { this.s.x = n((u * 370 + 50) / 2); this.s.y = n((v * 370 + 65) / 2) } else { this.act.move(z); if (k === 'sag') this.s.y = n(90 + (u - .45) / .0058); else this.s.x = n(100 + (u - .37) / .0058) } },
+    key(e) { if (/INPUT|TEXTAREA/.test((e.target || {}).tagName)) return; const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); this.set(this.slider.k, this.slider.value + d) } else if (e.key.toLowerCase() === 's' && !e.metaKey && !e.ctrlKey) this.s.outline = !this.s.outline; else if (e.key === 'Escape') this.s.viewer = false } },
+  mounted() { if (!this.s.frozen) window.addEventListener('keydown', this.key) }, beforeDestroy() { window.removeEventListener('keydown', this.key) } }
+=== PatientForm
+<div class="form"><inp v-model="d.name" class="w" label="姓名" must :err="err" /><inp v-model="d.age" label="年龄" /><pick v-model="d.sex" label="性别" ph="请选择" :options="['女', '男']" /><inp v-model="d.phone" class="w" label="电话" /><inp v-model="d.card" class="w" label="身份证号" /></div>
+---
+{ props: ['d', 'err'] }
+=== ImportPage
+<main class="sheet solo imp"><header class="bar"><div class="who"><h1 class="h1">导入影像</h1><span class="sub">选一个病例文件夹，系统按文件名识别模态</span></div></header>
+  <div class="body"><div class="left"><button v-if="!s.files" type="button" class="drop" @click="s.files = true"><ico n="folder" /><b>选择文件夹</b><span class="sub">或把文件夹拖到这里</span></button><div v-else class="picked"><ico n="folder" /><b>Case014</b><span class="sub">识别出 5 个文件，都是 240 × 240 × 155</span><btn size="s" @click="s.files = false">重新选择</btn></div>
+      <ul class="tiles"><li v-for="f in FILES" :key="f.k"><div class="tile" :class="{ has: s.files }"><template v-if="s.files"><slice v-if="f.k !== 'ot'" :key="f.k" :c="{ ...one, img: f.k }" :outline="false" /><slice v-else :c="one" :fill=".9" :line="0" class="ot" /></template><spec v-else :progress="0" /></div><b>{{ f.name }}</b><span class="small sub">{{ s.files ? f.file : f.hint }}</span></li></ul></div>
+    <aside class="info"><section><h3>患者</h3><patient-form :d="s.draft" :err="s.tried && !s.draft.name.trim() ? '请输入患者姓名' : ''" /></section><div class="send"><div v-if="s.upload" class="up"><i :style="{ width: s.upload + '%' }"></i></div><btn kind="primary" size="l" class="block" :off="!s.files" :busy="s.upload > 0" @click="act.submit()">{{ s.upload ? '正在上传 ' + s.upload + '%' : '导入病例' }}</btn><p v-if="!s.files" class="small sub">还缺少 Flair、T1、T1c、T2</p></div></aside></div></main>
+---
+{ inject: ['s', 'act'], data: () => ({ FILES }), computed: { one() { return this.s.done.find(c => c.id === 0) || this.s.done[0] } } }
+=== UnetArt
+<svg class="unet" viewBox="0 0 320 130" aria-hidden="true"><g v-for="(p, k) in paths" :key="k"><rect v-for="(b, i) in p" :key="i" :x="b[0]" :y="b[1]" :width="b[2]" :height="b[3]" rx="2.500" :class="b[4]" /></g><path v-for="(l, i) in links" :key="'l' + i" :d="l" /></svg>
+---
+{ props: ['multi'], computed: {
+    paths() { const H = [92, 68, 46, 28], up = [28, 46, 68, 92], out = []; const dec = up.map((h, i) => [206 + i * 26, 65 - h / 2, 11, h, 'dec']); if (!this.multi) { out.push([0, 1, 2, 3].map(i => [22 + i * 6, 19, 3, 92, 'in'])); out.push(H.map((h, i) => [62 + i * 26, 65 - h / 2, 11, h, 'enc'])); out.push([[172, 58, 17, 14, 'mid']]) } else { for (let r = 0; r < 4; r++) out.push([[22, 10 + r * 30, 3, 20, 'in']].concat([20, 15, 11, 7].map((h, i) => [46 + i * 26, 20 + r * 30 - h / 2, 11, h, 'enc']))); out.push([[166, 58, 17, 14, 'mid']]) } return out.concat([dec]) },
+    links() { if (!this.multi) return []; const d = []; for (let i = 0; i < 3; i++) for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) if (Math.abs(a - b) === 1) d.push(`M${57 + i * 26} ${20 + a * 30}L${72 + i * 26} ${20 + b * 30}`); for (let a = 0; a < 4; a++) d.push(`M${135} ${20 + a * 30}L166 65`); return d } } }
+=== ModelsPage
+<main class="sheet solo mod"><header class="bar"><div class="who"><h1 class="h1">模型</h1><span class="sub">这里登记权重文件在服务器上的位置，不上传文件</span></div><btn kind="primary" icon="plus" @click="s.dialog = { type: 'model', draft: { name: '', path: '', about: '' } }">添加模型</btn></header>
+  <div v-if="s.models.length" class="models"><article v-for="m in s.models" :key="m.id"><unet-art :multi="m.name !== 'U-Net模型'" /><h2 class="h2">{{ m.name }}</h2><p class="sub">{{ m.about || '没有填写说明' }}</p><p class="path small">{{ m.path }}</p><div class="ops"><btn size="s" icon="edit" @click="s.dialog = { type: 'model', draft: { ...m } }">修改</btn><btn size="s" kind="ghost danger" icon="trash" @click="s.dialog = { type: 'drop', m }">删除</btn></div></article></div><div v-else class="empty fill"><b>还没有模型</b>添加一个模型后才能开始分割</div></main>
+---
+{ inject: ['s', 'act'] }
+=== DoctorsPage
+<main class="sheet solo doc"><header class="bar"><div class="who"><h1 class="h1">医生</h1><span class="sub">共 {{ rows.length }} 人</span></div><inp v-model="q" ph="姓名或工号" icon="search" class="w200" /><pick v-model="o" ph="全部科室" clear :options="['影像科', '神经外科']" class="w140" /></header>
+  <div class="tb" role="table"><div class="tr th" role="row"><span>姓名</span><span>工号</span><span>科室</span><span>电话</span><span>邮箱</span><span>状态</span></div><div v-for="d in rows" :key="d.id" class="tr" role="row"><span class="nm"><i class="ava">{{ d.name[0] }}</i><b>{{ d.name }}</b></span><span>{{ d.id }}</span><span>{{ d.office }}</span><span>{{ d.phone }}</span><span>{{ d.mail }}</span><span><span class="tag"><i class="dot" :style="{ '--c': d.on ? 'var(--ok)' : 'var(--tick)' }"></i>{{ d.on ? '在岗' : '休息' }}</span></span></div><div v-if="!rows.length" class="empty"><b>没有符合条件的医生</b>换个姓名、工号或科室</div></div></main>
+---
+{ inject: ['s'], data: () => ({ q: '', o: '' }), computed: { rows() { return DOCTORS.filter(d => (d.name + d.id).includes(this.q.trim()) && (!this.o || d.office === this.o)) } } }
+=== GuidePage
+<main class="sheet solo"><header class="bar"><div class="who"><h1 class="h1">使用说明</h1></div></header><ol class="guide">
+  <li><div><h2 class="h2">导入影像</h2><p>选一个病例文件夹，填写患者信息。里面要有同一次扫描的四个 mha 文件，尺寸是 240 × 240 × 155，文件名区分大小写。标注可有可无。</p><btn size="s" @click="act.go('import')">去导入</btn></div><dl><template v-for="f in FILES"><dt :key="f.k">{{ f.name }}</dt><dd :key="f.k + 1">{{ f.file }}</dd></template></dl></li>
+  <li><div><h2 class="h2">开始分割</h2><p>导入后不会自动分割。在“待分割”里选中病例，选好模型再开始。一次只处理一个病例，等待时可以离开页面。</p></div><div class="pic"><spec :progress="87" /><p class="small sub">亮起的是已经分割的层</p></div></li>
+  <li><div><h2 class="h2">查看结果</h2><p>拖动影像下面的层谱翻层。色带越高，这一层的肿瘤越大。全屏阅片可以同时看三个方向和 3D 模型，按 S 对比原始影像。</p></div><div class="pic"><spec :layers="c.layers.ax" :value="96" scrub /><p class="small sub keys"><span v-for="r in REGIONS" :key="r.k"><i class="dot" :style="{ '--c': r.c }"></i>{{ r.name }}</span></p></div></li>
+  <li><div><h2 class="h2">下载</h2><p>病例页可以下载完整的 mha 分割文件。全屏阅片里可以下载正在看的这一层，或者 GLB 格式的 3D 模型。</p></div></li></ol><p class="sub guide__fine">BrainU 用于教学和科研，未经医疗器械认证，分割结果不能作为诊断或治疗的依据。</p></main>
+---
+{ inject: ['s', 'act'], data: () => ({ FILES, REGIONS }), computed: { c() { return this.s.done[0] } } }
+=== Dialogs
+<dlg v-if="t === 'patient'" title="修改患者信息" ok="保存修改" @close="shut" @ok="save"><patient-form :d="d" :err="d.name.trim() ? '' : '请输入患者姓名'" /></dlg>
+<dlg v-else-if="t === 'model'" :title="s.dialog.draft.id ? '修改模型' : '添加模型'" :ok="s.dialog.draft.id ? '保存修改' : '添加模型'" @close="shut" @ok="model"><div class="form"><inp v-model="s.dialog.draft.name" class="w" label="名称" must :err="bad && !s.dialog.draft.name ? '请输入模型名称' : ''" note="名称正好是“U-Net模型”时按普通 U-Net 加载，其他名称都按多模态 U-Net 加载。" /><inp v-model="s.dialog.draft.path" class="w" label="权重文件路径" must ph="/opt/brainu/models/best_epoch.pth" :err="bad && !/^(\/|[A-Za-z]:)/.test(s.dialog.draft.path) ? '请填写服务器上的绝对路径' : ''" /><inp v-model="s.dialog.draft.about" class="w" label="说明" area /></div></dlg>
+<dlg v-else-if="t === 'remove'" confirm danger title="删除病例？" ok="删除病例" @close="shut" @ok="remove"><p class="sub">将删除{{ c.name }}的病例信息，删除后无法恢复。</p></dlg>
+<dlg v-else-if="t === 'drop'" confirm danger title="删除模型？" ok="删除模型" @close="shut" @ok="drop"><p class="sub">“{{ s.dialog.m.name }}”将不再出现在分割选项里，服务器上的权重文件不受影响。</p></dlg>
+<dlg v-else-if="t === 'logout'" confirm title="退出登录？" ok="退出登录" @close="shut" @ok="shut(); s.page = 'cases'; s.login = true"><p class="sub">退出后需要重新输入工号和密码。</p></dlg>
+---
+{ inject: ['s', 'act'], data() { const c = this.act.current() || {}; return { d: { name: c.name || '', age: c.age, sex: c.sex, phone: c.phone, card: c.card }, bad: false } }, computed: { t() { return this.s.dialog && this.s.dialog.type }, c() { return this.act.current() } },
+  methods: { shut() { this.s.dialog = null }, save() { if (!this.d.name.trim()) return; Object.assign(this.c, this.d); this.shut(); this.act.toast('修改已保存') }, remove() { const { id } = this.c; this.shut(); this.s.done = this.s.done.filter(c => c.id !== id); this.act.toast('病例已删除') }, drop() { const { id } = this.s.dialog.m; this.shut(); this.s.models = this.s.models.filter(m => m.id !== id); this.act.toast('模型已删除') },
+    model() { const m = this.s.dialog.draft; this.bad = true; if (!m.name || !/^(\/|[A-Za-z]:)/.test(m.path)) return; if (m.id) this.s.models = this.s.models.map(x => x.id === m.id ? m : x); else this.s.models.push({ ...m, id: String(Date.now()) }); this.shut(); this.act.toast(m.id ? '修改已保存' : '模型已添加') } } }
+=== AppFrame
+<div class="app" :class="'t-' + s.theme" @click="s.pop = ''"><login v-if="s.login" /><div v-else class="shell"><rail /><cases v-if="s.page === 'cases'" /><import-page v-else-if="s.page === 'import'" /><models-page v-else-if="s.page === 'models'" /><doctors-page v-else-if="s.page === 'doctors'" /><guide-page v-else /></div>
+  <viewer v-if="s.viewer && act.current() && act.current().done" /><dialogs v-if="s.dialog" :key="s.dialog.type" /><div class="toasts" role="status"><div v-for="t in s.toasts" :key="t.id" class="toast" :class="{ bad: t.bad }"><ico :n="t.bad ? 'warn' : 'check'" />{{ t.text }}</div></div></div>
+---
+{ props: { screen: String, frozen: Boolean }, data() { return this.S = createStore(this.screen, this.frozen) }, provide() { return { ...this.S, solid: this.frozen } } }

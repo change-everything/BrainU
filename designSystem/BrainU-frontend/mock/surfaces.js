@@ -1,5 +1,5 @@
 // 演示用的 3D 模型，与 phantom.js 的切片是同一个形状。真实模型由 python_server/app/surfaces.py 从 mha 提取。
-const { COLORS, sample, TUMORS } = require('./phantom')
+import { COLORS, sample, TUMORS } from './phantom.js'
 
 const ROWS = 120
 const COLUMNS = 180
@@ -69,7 +69,7 @@ function toGlb(parts) {
     return Buffer.concat([words(0x46546c67, 2, 28 + header.length + length, header.length, 0x4e4f534a), header, words(length, 0x004e4942), ...buffers])
 }
 
-module.exports = function surfaces(seed) {
+export default function surfaces(seed) {
     const tumor = TUMORS[seed % TUMORS.length]
     const center = [120 + 68 * tumor.x, 122 + 88 * tumor.y, 70 + 66 * tumor.z]
     const region = (...labels) => shell(center, (x, y, z) => labels.includes(sample(x, y, z, tumor)[1]))

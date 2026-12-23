@@ -9,13 +9,6 @@ export function listDoctorPage(pageNum, pagesize, param) {
     })
 }
 
-export function getOneByDoctorId(id) {
-    return request({
-        url: '/user/doctor-info/info/' + id,
-        method: 'GET'
-    })
-}
-
 export function listDoctor() {
     return request({
         url: '/user/doctor-info/list',

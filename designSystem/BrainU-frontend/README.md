@@ -1,30 +1,48 @@
-# brainfont
+# BrainU 前端
 
-## Project setup
-```
+Vue 3、Vite、Reka UI 和 Tailwind CSS。需要 Node 22（20.19 以上也可以），装了 nvm 时先运行 `nvm use`。
+
+```bash
 npm install
 ```
 
-### Compiles and hot-reloads for development
-```
+## 开发
+
+```bash
 npm run serve
 ```
 
-### 不启动后端，用模拟数据预览界面
-```
+打开 http://localhost:28088 。`/api` 默认转发到本机后端 `http://127.0.0.1:8000`，用环境变量 `BRAINU_API` 可以换成其他地址。
+
+## 不启动后端，用模拟数据预览界面
+
+```bash
 npm run mock
 ```
+
 打开 http://localhost:28088 ，工号 `100001`，密码随意（`000000` 除外，用来预览登录失败）。病例、影像和分割过程都是模拟的，“罗建国”固定分割失败，用来预览出错时的界面。
 
-### Compiles and minifies for production
-```
-npm run build
-```
+## 检查和构建
 
-### Lints and fixes files
-```
+```bash
 npm run lint
 ```
 
-### Customize configuration
-See [Configuration Reference](https://cli.vuejs.org/config/).
+```bash
+npm run build
+```
+
+产物在 `dist`，用 `npm run preview` 可以在本地查看。
+
+## 目录
+
+| 位置 | 内容 |
+| --- | --- |
+| `src/views` | 页面。`cases` 是病例页，`viewer` 是全屏阅片 |
+| `src/components/ui` | 按钮、输入框、下拉、弹窗等基础控件，键盘操作和读屏由 Reka UI 处理 |
+| `src/components/LayerSpectrum.vue` | 层谱：每根竖线是一层扫描，彩色部分的高度是这一层的肿瘤面积 |
+| `src/scene` | 3D。`engraving.bin` 是登录页用的脑模型 |
+| `src/styles` | `app.css` 是颜色、圆角和阴影，深色在同一个文件里；另外两个是控件和页面样式 |
+| `mock` | 模拟数据，只在 `npm run mock` 时使用 |
+
+设计稿在仓库的 `docs/ui-design`。

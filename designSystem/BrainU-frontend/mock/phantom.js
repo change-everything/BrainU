@@ -1,5 +1,5 @@
 // 生成一个模拟脑部 MRI 的切片，只用于界面预览，不是真实影像。
-const zlib = require('zlib')
+import zlib from 'node:zlib'
 
 const SIZE = 240
 const PAD = 42 // 与后端一致：冠状位、矢状位上下补零到 240
@@ -79,4 +79,4 @@ function slicePng(plane, index, overlay, seed) {
     ])
 }
 
-module.exports = { COLORS, sample, slicePng, TUMORS }
+export { COLORS, sample, slicePng, TUMORS }

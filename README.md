@@ -5,7 +5,7 @@
 # brainU
 ## 项目介绍
 
-基于多模态UNet神经网络+Pytorch+opencv+FastAPI+Vue2的脑肿瘤自动分割web平台项目。用户可以针对某个病人的脑肿瘤核磁共振扫描的文件上传平台进行肿瘤分割。
+基于多模态UNet神经网络+Pytorch+opencv+FastAPI+Vue 3的脑肿瘤自动分割web平台项目。用户可以针对某个病人的脑肿瘤核磁共振扫描的文件上传平台进行肿瘤分割。
 
 ## 模型训练
 ### Multi-modal U-Net
@@ -94,8 +94,10 @@
 
 
 ![Static Badge](https://img.shields.io/badge/FastAPI-green)
-![Static Badge](https://img.shields.io/badge/Vue2-skyblue)
-![Static Badge](https://img.shields.io/badge/ElementUI-skyblue)
+![Static Badge](https://img.shields.io/badge/Vue_3-skyblue)
+![Static Badge](https://img.shields.io/badge/Vite-skyblue)
+![Static Badge](https://img.shields.io/badge/Reka_UI-skyblue)
+![Static Badge](https://img.shields.io/badge/Tailwind_CSS-skyblue)
 ![Static Badge](https://img.shields.io/badge/python-skyblue)
 ![Static Badge](https://img.shields.io/badge/pytorch-skyblue)
 ![Static Badge](https://img.shields.io/badge/opencv-green)
@@ -159,14 +161,16 @@ Case001_T2.mha
 | 2 | 水肿 | 绿 |
 | 3、4 | 非增强肿瘤、增强肿瘤 | 黄 |
 
-### 5. 3D 模型
+### 5. 体积和 3D 模型
 
-影像工作站里的 3D 模型由后端从影像生成，不需要另外操作：
+病例页的肿瘤体积、各层面积和 3D 模型由后端从影像生成，不需要另外操作：
+
+- 体积和面积按 `result.mha` 里每个区域的体素数乘以体素大小计算，第一次打开病例时算一次，保存为切片文件夹里的 `stats.json`。水肿、肿瘤、坏死互不重叠，加起来是总体积。
 
 - 脑的表面来自 Flair 影像，肿瘤各区域的表面来自分割结果 `result.mha`，都不使用医生标注。
 - 第一次打开病例时生成，需要几秒，保存为切片文件夹里的 `surfaces.glb`。以前分割的病例也能看，重新分割后会重新生成。
 - BRATS 数据已经去掉颅骨，得到的是脑的外形。没有去掉颅骨的影像，得到的是头部的外形。
-- 模型用来看肿瘤的位置和形状。表面经过平滑，测量大小请用 `result.mha`。
+- 模型用来看肿瘤的位置和形状。表面经过平滑，大小以页面上的体积为准。
 
 ## 本地开发环境搭建
 
@@ -177,8 +181,8 @@ Case001_T2.mha
 | 软件 | 推荐版本 | 说明 |
 | --- | --- | --- |
 | Git | 2.40+ | 拉取代码 |
-| Node.js | 16 LTS | Vue CLI 4 与旧依赖在 Node 22/24 下可能不兼容 |
-| npm | 8+ | 前端依赖安装 |
+| Node.js | 22 LTS | 最低 20.19。前端目录里有 `.nvmrc`，可以用 `nvm use` |
+| npm | 10+ | 前端依赖安装 |
 | Python | 3.12 | 最低 3.10 |
 | MySQL | 5.7 或 8.0 | 数据库名默认 `brainu_db` |
 | NVIDIA Driver/CUDA | 与 PyTorch 匹配 | GPU 推理时需要 |
@@ -386,8 +390,8 @@ http://127.0.0.1:28088
 6. 选择模型开始分割，页面显示正在处理第几层；刷新页面后进度还在。
 7. 影像目录里这个病例的文件夹出现 `result.mha` 和 `slices`。
 8. 病例移到“已分割”，页面显示分割后的影像。
-9. 打开影像工作站，仅加载当前帧及相邻帧，而非一次请求全部切片图片。
-10. 工作站右下角出现 3D 模型，肿瘤所在的一侧（L 或 R）与轴位图像一致。
+9. 打开全屏阅片，仅加载当前层及相邻层，而非一次请求全部切片图片。
+10. 右下角出现 3D 模型，肿瘤所在的一侧（左或右）与轴位图像一致。
 11. 关闭并反复打开查看器，浏览器内存和 GPU 上下文不持续增长。
 
 ## 生产环境部署
@@ -447,7 +451,8 @@ python3.12 -m venv /opt/brainu/venv
 
 ```bash
 cd designSystem/BrainU-frontend
-npm install
+nvm use
+npm ci
 npm run lint
 npm run build
 ```
@@ -543,7 +548,7 @@ server {
         proxy_read_timeout 300s;
     }
 
-    location ~* \.(js|css|png|jpg|jpeg|gif|svg|ico|woff2?)$ {
+    location ~* \.(js|css|png|jpg|jpeg|gif|svg|ico|bin|woff2?)$ {
         expires 7d;
         add_header Cache-Control "public, max-age=604800, immutable";
         try_files $uri =404;
@@ -583,7 +588,7 @@ mysql -h 127.0.0.1 -u brainu -p -e 'SELECT COUNT(*) FROM brainu_db.doctor_info;'
 还应在浏览器开发者工具中确认：
 
 - 首页只加载当前路由所需 chunk。
-- `medical-viewer` chunk 仅在打开影像查看器时加载。
+- 名字以 `three` 开头的 chunk 只在登录页、查看 3D 或打开全屏阅片时加载。
 - 每个方向只存在一个切片 `<img>` 节点。
 - 滚动切片时只预取前后邻近帧。
 - 所有请求均使用 HTTPS。
@@ -715,15 +720,11 @@ sudo systemctl reload nginx
 - 检查后端对影像目录的写权限和磁盘剩余空间。每个病例的模型约 10 MB。
 - 生成时后端会多占几百 MB 内存，内存不足时可能失败。
 
-### 前端构建提示包体积过大
+### 前端安装或构建时报错
 
-Three.js 医学查看器已经拆为异步 chunk，但 Element UI、Vue 2 和 Three.js 本身仍有一定体积。构建 warning 不会阻止产物生成。后续可继续：
+- 用 `node -v` 确认版本不低于 20.19。旧版前端要求 Node 16，新版在 Node 16 上装不起来。
+- 从旧版升级时，先删除 `node_modules` 再运行 `npm ci`。
 
-- 移除未使用组件和图片预览插件。
-- 压缩登录页背景图。
-- 升级 Vue CLI 或迁移 Vite。
-- 对 Three.js 功能做更细粒度拆分。
+### `npm run serve` 提示端口被占用
 
-### Node 22/24 构建 Vue CLI 4 报错
-
-旧版 `@vue/cli-service` 及其 `node-ipc` 依赖与新 Node 版本可能不兼容。优先使用 Node 16 LTS 构建；长期方案是升级构建工具。
+前端固定使用 28088 端口。先停掉占用它的程序，常见的是没有关闭的旧开发服务。

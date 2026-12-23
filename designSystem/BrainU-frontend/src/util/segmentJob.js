@@ -1,4 +1,4 @@
-import Vue from 'vue'
+import { reactive } from 'vue'
 import { getCurrentJob, getSegmentJob, startSegmentJob } from '@/api/segment'
 
 const POLL_MS = 1000
@@ -6,7 +6,7 @@ const MAX_MISSES = 5
 
 // 任务在后端运行，这里只跟踪进度。状态放在页面之外，切换页面后仍能看到进行中的任务。
 // 后端同一时间只接受一个任务，所以这里也只保留一个。
-export const segmentJob = Vue.observable({
+export const segmentJob = reactive({
     status: 'idle', // idle | running | failed
     patientId: null,
     patientName: '',
@@ -68,9 +68,10 @@ export async function resumeSegment() {
     if (job && segmentJob.status !== 'running') follow(job)
 }
 
+// 分割占前七成，保存切片占后三成。layers 是层谱上亮起的层数
 export function segmentProgress({ stage, done, total }) {
-    const percent = total ? Math.round(done / total * 100) : 0
-    if (stage === 'saving') return { text: `正在保存切片，${percent}%`, percent }
-    if (stage === 'predicting') return { text: `正在分割第 ${done} 层，共 ${total} 层`, percent }
-    return { text: '正在读取影像和模型', percent: 0 }
+    const part = total ? done / total : 0
+    if (stage === 'saving') return { text: `正在保存切片，${Math.round(part * 100)}%`, percent: Math.round(70 + part * 30), layers: 155 }
+    if (stage === 'predicting') return { text: `正在分割第 ${done} 层，共 ${total} 层`, percent: Math.round(part * 70), layers: done }
+    return { text: '正在读取影像和模型', percent: 0, layers: 0 }
 }

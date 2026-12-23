@@ -1,6 +1,5 @@
 import request from '@/util/request'
 
-
 export function uploadFile(files, onProgress) {
     return request({
         url: 'tumor/segment/upload',
@@ -29,6 +28,16 @@ export function downloadSlice(url) {
 // 脑和肿瘤的 3D 模型（GLB）。后端在第一次读取时生成
 export function getSurfaces(base) {
     return downloadSlice(`${base}/surfaces`)
+}
+
+// 每个区域的体积和各层的面积。后端在第一次读取时计算
+export function getStats(base) {
+    return request({
+        url: `${base}/stats`,
+        baseURL: '',
+        method: 'GET',
+        timeout: 60000
+    })
 }
 
 // 开始分割后立即返回任务，再用任务 id 查询进度

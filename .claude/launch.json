@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "brainu-frontend-mock",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "designSystem/BrainU-frontend", "run", "mock"],
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd designSystem/BrainU-frontend && { [ -s ~/.nvm/nvm.sh ] && . ~/.nvm/nvm.sh && nvm use; npm run mock; }"],
       "port": 28088
     }
   ]

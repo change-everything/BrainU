@@ -57,6 +57,14 @@ def load_volume(modal, path):
     return volume
 
 
+def voxel_size(folder):
+    """:return: 一个体素在 z、y、x 方向的大小，单位毫米，取自 Flair 影像"""
+    reader = sitk.ImageFileReader()
+    reader.SetFileName(find_files(folder)['Flair'])
+    reader.ReadImageInformation()
+    return tuple(reversed(reader.GetSpacing()))
+
+
 def load_result(folder, name):
     """
     读取已经保存的分割结果和它对应的 Flair 影像

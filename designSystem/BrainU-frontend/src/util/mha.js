@@ -1,4 +1,3 @@
-/* global DecompressionStream */
 // 读取 .mha（MetaImage）文件的中间一层，用来在上传前预览。
 const TYPES = {
     MET_UCHAR: [1, 'getUint8'], MET_CHAR: [1, 'getInt8'], MET_USHORT: [2, 'getUint16'], MET_SHORT: [2, 'getInt16'],

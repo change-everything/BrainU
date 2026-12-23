@@ -1,6 +1,8 @@
 // 界面预览用的模拟后端，接口路径和返回格式与 python_server 一致。数据都是编造的，重启后还原。
-const { slicePng } = require('./phantom')
-const surfaces = require('./surfaces')
+import express from 'express'
+import { slicePng } from './phantom.js'
+import stats from './stats.js'
+import surfaces from './surfaces.js'
 
 const DAY = 86400000
 const SEGMENT_MS = 8000
@@ -13,18 +15,19 @@ let models = [
     { id: '1', modelName: 'U-Net模型', modelPath: '/opt/brainu/models/unet.pth', modelDescribe: '四个模态作为四个通道一起输入的基础 U-Net。' },
     { id: '2', modelName: 'Multi-modal U-Net模型', modelPath: '/opt/brainu/models/best_epoch.pth', modelDescribe: '四个模态各自编码、逐层交叉连接。' }
 ]
+const caseId = i => String(1870000000000000100n + BigInt(i) * 1000n) // 和旧数据一样是 19 位，超出 JavaScript 能精确表示的整数
 const sliceBase = (id, seed) => `/api/tumor/segment/slices/${id}/demo${seed}`
 let patients = [
     ['沈佳宁', 47, 0, 0], ['罗建国', 63, 1, 0], ['唐雨欣', 35, 0, 0], ['何志强', 58, 1, 0],
     ['苏婉清', 52, 0, 1], ['韩冬', 41, 1, 1], ['叶文静', 66, 0, 1], ['邵振华', 59, 1, 1], ['梁思远', 29, 1, 1], ['冯玉兰', 71, 0, 1],
     ['曹磊', 44, 1, 1], ['秦雪', 38, 0, 1], ['段海涛', 55, 1, 1], ['孟晓彤', 33, 0, 1], ['潘卫东', 62, 1, 1], ['姚丽华', 49, 0, 1]
 ].map(([patientName, patientAge, patientGender, isHandle], i) => ({
-    id: String(1870000000000000100 + i * 1000), patientName, patientAge, patientGender, isHandle,
+    id: caseId(i), patientName, patientAge, patientGender, isHandle,
     patientPhone: '1390000' + String(1000 + i), patientIdcard: '110101' + (2025 - patientAge) + '0101' + String(1000 + i),
     createTime: Date.now() - (i + 1) * DAY * 0.7,
     updateTime: isHandle ? Date.now() - i * DAY * 0.6 : null,
     handleBy: isHandle ? String(100001 + i % 3) : null,
-    slices: isHandle ? sliceBase(1870000000000000100 + i * 1000, i) : null
+    slices: isHandle ? sliceBase(caseId(i), i) : null
 }))
 
 const ok = data => ({ code: 0, msg: '成功！', data })
@@ -33,8 +36,8 @@ const page = (list, req) => {
     return ok({ records: list.slice((pageNum - 1) * pageSize, pageNum * pageSize), total: list.length })
 }
 
-module.exports = function mock(app) {
-    const json = require('express').json()
+export default function mock(app) {
+    const json = express.json()
     const wait = ms => (req, res, next) => setTimeout(next, ms)
     app.use('/api', wait(180))
 
@@ -98,6 +101,7 @@ module.exports = function mock(app) {
         const { seed, layer, view, index } = req.params
         res.set('Cache-Control', 'private, max-age=3600').type('png').send(slicePng(view, Number(index), layer === 'result', Number(seed)))
     })
+    app.get('/api/tumor/segment/slices/:id/demo:seed/stats', (req, res) => res.set('Cache-Control', 'private, max-age=3600').json(ok(stats(Number(req.params.seed)))))
     app.get('/api/tumor/segment/slices/:id/demo:seed/surfaces', wait(1200), (req, res) => res.type('model/gltf-binary').send(surfaces(Number(req.params.seed))))
     app.get('/api/tumor/segment/downloadTumor', (req, res) => res.type('application/octet-stream').send(Buffer.from('mock mha')))
     // “罗建国”固定失败，用来预览出错时的界面

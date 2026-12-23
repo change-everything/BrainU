@@ -1,55 +1,51 @@
-<template>
-  <el-form ref="form" class="patient-form" :class="{ 'patient-form--wide': wide }" :model="value" :rules="rules" label-position="top" @submit.native.prevent>
-    <el-form-item label="姓名" prop="patientName" class="is-name"><el-input v-model.trim="value.patientName" maxlength="50" /></el-form-item>
-    <el-form-item label="年龄" prop="patientAge"><el-input v-model.number="value.patientAge" inputmode="numeric" /></el-form-item>
-    <el-form-item label="性别" prop="patientGender">
-      <el-select v-model="value.patientGender" placeholder="请选择">
-        <el-option label="女" :value="0" />
-        <el-option label="男" :value="1" />
-      </el-select>
-    </el-form-item>
-    <el-form-item label="电话" prop="patientPhone" class="is-full"><el-input v-model.trim="value.patientPhone" inputmode="tel" maxlength="20" /></el-form-item>
-    <el-form-item label="身份证号" prop="patientIdcard" class="is-full"><el-input v-model.trim="value.patientIdcard" maxlength="18" /></el-form-item>
-  </el-form>
-</template>
+<script setup>
+import { nextTick, reactive, ref } from 'vue'
+import AppInput from './ui/AppInput.vue'
+import AppSelect from './ui/AppSelect.vue'
 
-<script>
-const optional = (test, message) => ({
-  validator: (rule, value, done) => done(value === undefined || value === null || value === '' || test(value) ? undefined : new Error(message)),
-  trigger: 'blur'
-})
+const patient = defineModel({ type: Object, required: true })
+const errors = reactive({})
+const root = ref(null)
+const GENDERS = [{ value: 0, label: '女' }, { value: 1, label: '男' }]
 
-export default {
-  name: 'PatientForm',
-  props: {
-    value: { type: Object, required: true },
-    wide: { type: Boolean, default: false } // 页面里横向铺开，弹窗里用两列
+const blank = value => value === undefined || value === null || String(value).trim() === ''
+const RULES = {
+  patientName: value => blank(value) && '请输入患者姓名',
+  patientAge: value => !blank(value) && !(/^\d+$/.test(String(value).trim()) && Number(value) <= 130) && '年龄应为 0 到 130 的整数',
+  patientPhone: value => {
+    if (blank(value)) return ''
+    if (/[^\d\-+ ]/.test(value.trim())) return '电话只能包含数字、空格、+ 和 -'
+    return value.replace(/\D/g, '').length < 5 && '电话至少 5 位数字'
   },
-  data() {
-    return {
-      rules: {
-        patientName: [{ required: true, message: '请输入患者姓名', trigger: 'blur' }],
-        patientAge: [optional(v => Number.isInteger(v) && v >= 0 && v <= 130, '年龄应为 0 到 130 的整数')],
-        patientPhone: [optional(v => /^[\d\-+ ]{5,20}$/.test(v), '电话只能包含数字、空格、+ 和 -')],
-        patientIdcard: [optional(v => /^\d{17}[\dXx]$/.test(v), '身份证号应为 18 位')]
-      }
-    }
-  },
-  methods: {
-    validate() { return this.$refs.form.validate().catch(() => false) },
-    clear() { this.$refs.form.clearValidate() }
-  }
+  patientIdcard: value => !blank(value) && !/^\d{17}[\dXx]$/.test(value.trim()) && '身份证号应为 18 位'
 }
+
+function check(field) {
+  errors[field] = RULES[field](patient.value[field]) || ''
+  return !errors[field]
+}
+
+defineExpose({
+  // 全部通过时返回整理好的内容，否则返回 null
+  validate() {
+    const passed = Object.keys(RULES).map(check).every(Boolean)
+    if (!passed) {
+      nextTick(() => root.value?.querySelector('[aria-invalid]')?.focus())
+      return null
+    }
+    const { patientName, patientAge, patientPhone, patientIdcard, ...rest } = patient.value
+    const text = value => (value === undefined || value === null ? value : String(value).trim())
+    return { ...rest, patientName: text(patientName), patientAge: blank(patientAge) ? '' : Number(patientAge), patientPhone: text(patientPhone), patientIdcard: text(patientIdcard) }
+  }
+})
 </script>
 
-<style lang="scss" scoped>
-.patient-form {
-  display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px;
-  .el-form-item { margin-bottom: 20px; }
-  .el-select { width: 100%; }
-  .is-name, .is-full { grid-column: 1 / -1; }
-}
-@media (min-width: 721px) {
-  .patient-form--wide { grid-template-columns: repeat(4, 1fr); .is-name, .is-full { grid-column: span 2; } }
-}
-</style>
+<template>
+  <div ref="root" class="form">
+    <AppInput v-model="patient.patientName" class="w" label="姓名" required maxlength="50" :error="errors.patientName" @blur="check('patientName')" />
+    <AppInput v-model="patient.patientAge" label="年龄" inputmode="numeric" maxlength="3" :error="errors.patientAge" @blur="check('patientAge')" />
+    <AppSelect v-model="patient.patientGender" label="性别" :options="GENDERS" />
+    <AppInput v-model="patient.patientPhone" class="w" label="电话" inputmode="tel" maxlength="20" :error="errors.patientPhone" @blur="check('patientPhone')" />
+    <AppInput v-model="patient.patientIdcard" class="w" label="身份证号" maxlength="18" :error="errors.patientIdcard" @blur="check('patientIdcard')" />
+  </div>
+</template>

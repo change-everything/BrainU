@@ -16,13 +16,6 @@ export function listPatientNotHeadle(pageNum, pageSize, params) {
     })
 }
 
-export function getPatientInfo(id) {
-    return request({
-        url: '/user/patient/' + id,
-        method: 'GET'
-    })
-}
-
 export function savePatient(data) {
     return request({
         url: '/user/patient',
@@ -37,9 +30,3 @@ export function deletePatient(id) {
         method: 'DELETE'
     })
 }
-
-
-
-
-
-

@@ -20,9 +20,8 @@ service.interceptors.request.use(config => {
 
 function toLogin() {
     removeToken()
-    if (router.currentRoute.path !== '/login') {
-        router.push({ path: '/login', query: { redirect: router.currentRoute.fullPath } }).catch(() => {})
-    }
+    const { path, fullPath } = router.currentRoute.value
+    if (path !== '/login') router.push({ path: '/login', query: { redirect: fullPath } })
     return new Error('登录已过期，请重新登录')
 }
 
