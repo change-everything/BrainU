@@ -4,8 +4,8 @@ import { getStats } from '@/api/segment'
 // 界面上的肿瘤区域，从外到里。key 与后端 stats.py、surfaces.py 的名称一致
 export const REGIONS = [
     { key: 'edema', name: '水肿', color: 'var(--ede)' },
-    { key: 'tumor', name: '增强和非增强肿瘤', color: 'var(--core)' },
-    { key: 'necrosis', name: '坏死', color: 'var(--nec)' }
+    { key: 'tumor', name: '增强肿瘤', color: 'var(--core)' },
+    { key: 'necrosis', name: '坏死/非增强', color: 'var(--nec)' }
 ]
 export const allRegions = () => ({ edema: true, tumor: true, necrosis: true })
 

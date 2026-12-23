@@ -136,7 +136,7 @@
 
 ### 3. 推理设备
 
-默认依次尝试 NVIDIA GPU、Apple 芯片的 GPU 和 CPU，用 `BRAINU_DEVICE=cuda`、`mps` 或 `cpu` 可以固定。在一台 16 GB 内存的 Apple 芯片 Mac 上，用合成病例和测试权重实测：GPU 约 9 秒一例，CPU 约 1 分钟，结果相同。
+默认依次尝试 NVIDIA GPU、Apple 芯片的 GPU 和 CPU，用 `BRAINU_DEVICE=cuda`、`mps` 或 `cpu` 可以固定。在一台 16 GB 内存的 Apple 芯片 Mac 上，用合成病例和测试权重实测：GPU 约 9 秒一例，CPU 约 1 分钟，结果相同。MONAI 模型用一个 BRATS2015 病例实测：GPU 约 15 秒一例，CPU 约 1 分 45 秒，结果几乎相同；用 CPU 时内存最多占用约 9 GB。
 
 权重需要用 `torch.save(model.state_dict(), 路径)` 保存。用 `DataParallel` 训练产生的 `module.` 前缀会自动处理。
 
@@ -157,9 +157,11 @@ Case001_T2.mha
 
 | 标签 | 含义 | 颜色 |
 | --- | --- | --- |
-| 1 | 坏死 | 红 |
+| 1 | 坏死（MONAI 模型还包括非增强肿瘤） | 红 |
 | 2 | 水肿 | 绿 |
-| 3、4 | 非增强肿瘤、增强肿瘤 | 黄 |
+| 3、4 | 非增强肿瘤、增强肿瘤（MONAI 模型只有 4） | 黄 |
+
+界面按 MONAI 模型的含义显示为“坏死/非增强”和“增强肿瘤”。用 U-Net 或多模态 U-Net 分割的病例，黄色区域还包括非增强肿瘤。
 
 ### 5. 体积和 3D 模型
 
@@ -288,18 +290,24 @@ VALUES
 
 要立即处理所有明文密码，在 `python_server` 目录运行 `python -m app.hash_passwords`。
 
+准备权重。原来的 U-Net 权重没有公开，可以直接使用 [MONAI 的 brats_mri_segmentation](https://huggingface.co/MONAI/brats_mri_segmentation)，验证集 Dice 是整个肿瘤 0.90、肿瘤核心 0.86、增强肿瘤 0.79。它附带 Apache 2.0 许可证，注明不能用于诊断，训练数据 BraTS 2018 另有引用要求。
+
+```bash
+curl -L --create-dirs -o /opt/brainu/models/monai-brats.pt https://huggingface.co/MONAI/brats_mri_segmentation/resolve/a2fa482971ad70df6077ce5ee4f9ed5ca2ee3dc4/models/model.pt
+```
+
 添加模型记录，`model_path` 必须是后端能够读取的绝对路径：
 
 ```sql
 INSERT INTO model_info (model_name, model_path, model_describe)
 VALUES (
-  'Multi-modal U-Net模型',
-  '/opt/brainu/models/best_epoch.pth',
-  'BrainU Multi-modal U-Net'
+  'MONAI SegResNet',
+  '/opt/brainu/models/monai-brats.pt',
+  'MONAI 官方的 3D 脑肿瘤分割模型，用 BraTS 2018 训练'
 );
 ```
 
-模型名如果严格等于 `U-Net模型`，后端会使用 `UNet2D`；其他名称会使用 `Multi_Unet`，因此模型名称和权重结构必须匹配。
+MONAI 的权重按层的名称自动识别，模型名称可以随意取。其他权重的模型名如果严格等于 `U-Net模型`，后端会使用 `UNet2D`；其他名称会使用 `Multi_Unet`，因此模型名称和权重结构必须匹配。
 
 创建最小权限数据库用户：
 
@@ -387,7 +395,7 @@ http://127.0.0.1:28088
 3. 模型管理页面能读取模型记录。
 4. 上传符合命名要求的 MRI 病例目录。
 5. “待分割”列表最前面出现新病例。
-6. 选择模型开始分割，页面显示正在处理第几层；刷新页面后进度还在。
+6. 选择模型开始分割，页面显示进度（U-Net 显示正在处理第几层，MONAI 模型一次处理整个影像）；刷新页面后进度还在。
 7. 影像目录里这个病例的文件夹出现 `result.mha` 和 `slices`。
 8. 病例移到“已分割”，页面显示分割后的影像。
 9. 打开全屏阅片，仅加载当前层及相邻层，而非一次请求全部切片图片。

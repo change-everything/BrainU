@@ -96,7 +96,7 @@ async function remove(model) {
 
     <AppDialog v-model:open="editing" :title="draft.id ? '修改模型' : '添加模型'" :action="draft.id ? '保存修改' : '添加模型'" :busy="saving" @submit="save">
       <div class="form">
-        <AppInput v-model="draft.modelName" class="w" label="名称" required maxlength="100" :error="errors.modelName" :note="`名称正好是“${SINGLE}”时按普通 U-Net 加载，其他名称都按多模态 U-Net 加载。`" />
+        <AppInput v-model="draft.modelName" class="w" label="名称" required maxlength="100" :error="errors.modelName" :note="`MONAI 的权重会自动识别。其他权重在名称正好是“${SINGLE}”时按普通 U-Net 加载，否则按多模态 U-Net 加载。`" />
         <AppInput v-model="draft.modelPath" class="w" label="权重文件路径" required maxlength="512" placeholder="/opt/brainu/models/best_epoch.pth" :error="errors.modelPath" />
         <AppInput v-model="draft.modelDescribe" class="w" label="说明" area maxlength="1000" />
       </div>

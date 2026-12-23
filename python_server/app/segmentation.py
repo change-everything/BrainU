@@ -12,6 +12,7 @@ from data_loader.data_loader_self import DataLoaderSelf
 from data_loader.volumes import InputError, find_files
 from src.utils import cal_subject_dice_whole_tumor, norm_vol, one_hot_reverse, save_array_as_mha
 from unet.multi_unet2d import Multi_Unet
+from unet.segresnet import SegResNet, is_segresnet, to_input, to_labels
 from unet.unet2d import UNet2D
 
 BATCH_SIZE = 8
@@ -42,7 +43,6 @@ class Segmenter:
             return self.net
         self.loaded = self.net = None  # 先释放上一个模型占用的显存
 
-        net = UNet2D(4, 5, 64) if name == "U-Net模型" else Multi_Unet(1, 5, 32)
         try:
             # weights_only 只读取张量，不执行权重文件里夹带的代码
             state = torch.load(path, map_location="cpu", weights_only=True)
@@ -50,10 +50,14 @@ class Segmenter:
             raise InputError("权重文件读不出来，请确认它是用 torch.save(model.state_dict()) 保存的") from error
         # 用 DataParallel 训练保存的权重带有 module. 前缀
         state = {key.removeprefix("module."): value for key, value in state.items()}
+        if is_segresnet(state):
+            net = SegResNet()
+        else:
+            net = UNet2D(4, 5, 64) if name == "U-Net模型" else Multi_Unet(1, 5, 32)
         try:
             net.load_state_dict(state)
         except RuntimeError as error:
-            raise InputError("权重文件和网络结构对不上。模型名称正好是“U-Net模型”时按 U-Net 加载，其他名称按多模态 U-Net 加载") from error
+            raise InputError("权重文件和网络结构对不上。MONAI 的权重会自动识别；其他权重在模型名称正好是“U-Net模型”时按 U-Net 加载，否则按多模态 U-Net 加载") from error
         self.net = net.to(self.device).eval()
         self.loaded = key
         return self.net
@@ -63,6 +67,10 @@ class Segmenter:
         :param volume: 4D numpy    4 * 155 * 240 * 240
         :return: 3D numpy    155 * 240 * 240，取值 0-4
         """
+        if isinstance(net, SegResNet):
+            on_progress(0, 0)  # 一次算完整个影像，没有逐层进度
+            with torch.inference_mode():
+                return to_labels(net(to_input(volume).to(self.device)))
         slices = torch.from_numpy(np.transpose(norm_vol(volume), (1, 0, 2, 3))).float()
         labels = []
         with torch.inference_mode():

@@ -72,6 +72,8 @@ export async function resumeSegment() {
 export function segmentProgress({ stage, done, total }) {
     const part = total ? done / total : 0
     if (stage === 'saving') return { text: `正在保存切片，${Math.round(part * 100)}%`, percent: Math.round(70 + part * 30), layers: 155 }
+    // 3D 模型一次算完整个影像，没有逐层进度
+    if (stage === 'predicting' && !total) return { text: '正在分割整个影像', percent: 0, layers: 0 }
     if (stage === 'predicting') return { text: `正在分割第 ${done} 层，共 ${total} 层`, percent: Math.round(part * 70), layers: done }
     return { text: '正在读取影像和模型', percent: 0, layers: 0 }
 }
