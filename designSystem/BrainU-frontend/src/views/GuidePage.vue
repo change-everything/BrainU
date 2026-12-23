@@ -30,8 +30,8 @@ const area = computed(() => sample.edema[layer.value].toFixed(1))
         <dl><template v-for="item in MODALITIES" :key="item.key"><dt>{{ item.name }}</dt><dd>{{ item.example }}</dd></template></dl>
       </li>
       <li>
-        <div><h2 class="h2">开始分割</h2><p>导入后不会自动分割。在“待分割”里选中病例，选好模型再开始。一次只处理一个病例，等待时可以离开页面。</p></div>
-        <div class="pic"><LayerSpectrum :progress="87" label="分割进度示意" /><p class="small sub">亮起的是已经分割的层</p></div>
+        <div><h2 class="h2">开始分割</h2><p>导入后不会自动分割。在“待分割”里选中病例，点“开始分割”。一次只处理一个病例，等待时可以离开页面。</p></div>
+        <div class="pic"><LayerSpectrum :progress="87" label="分割进度示意" /><p class="small sub">亮起的部分是保存切片的进度</p></div>
       </li>
       <li>
         <div><h2 class="h2">查看结果</h2><p>拖动影像下面的层谱翻层。色带越高，这一层的肿瘤越大。全屏阅片可以同时看三个方向和 3D 模型，在图上点按让其他方向跳到同一位置，按 S 对比原始影像。</p></div>

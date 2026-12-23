@@ -1,8 +1,9 @@
-"""MONAI 权重的识别，以及影像和标签的转换。用随机权重，不需要下载 model.pt"""
+"""内置模型的加载，以及影像和标签的转换"""
 import numpy as np
 import pytest
 import torch
 
+from app import segmentation
 from app.segmentation import Segmenter
 from data_loader.volumes import MODALS, InputError
 from unet.segresnet import SegResNet, to_input, to_labels
@@ -15,19 +16,20 @@ def segmenter():
     return result
 
 
-def test_weights_are_recognised_by_layer_names(segmenter, tmp_path):
-    state = SegResNet().state_dict()
-    assert len(state) == 83  # 与 MONAI 发布的 model.pt 一致
-    path = tmp_path / "model.pt"
-    torch.save(state, path)
-    for name in ("MONAI", "U-Net模型"):
-        assert isinstance(segmenter.load(str(path), name), SegResNet)
+def test_built_in_model_loads_once(segmenter):
+    net = segmenter.load()
+    assert isinstance(net, SegResNet) and not net.training
+    assert segmenter.load() is net
 
-    state.pop("conv_final.2.conv.bias")
-    broken = tmp_path / "broken.pt"
-    torch.save(state, broken)
-    with pytest.raises(InputError, match="对不上"):
-        segmenter.load(str(broken), "MONAI")
+
+def test_missing_or_damaged_model_is_explained(segmenter, tmp_path, monkeypatch):
+    file = tmp_path / "model.pt"
+    monkeypatch.setattr(segmentation, "WEIGHTS", file)
+    with pytest.raises(InputError, match="重新部署"):
+        segmenter.load()
+    file.write_bytes(segmentation.ROOT.joinpath("models/monai-brats/model.pt").read_bytes()[:1000])
+    with pytest.raises(InputError, match="重新部署"):
+        segmenter.load()
 
 
 def test_input_has_monai_channel_order_axes_and_normalisation():
@@ -53,9 +55,11 @@ def test_nested_outputs_become_separate_labels():
     assert np.count_nonzero(labels) == 4
 
 
-def test_whole_volume_is_predicted_at_once(segmenter, monkeypatch):
-    net, steps = SegResNet(), []
-    monkeypatch.setattr(net, "forward", lambda x: torch.ones(1, 3, *x.shape[2:]))
-    labels = segmenter.predict(net, np.ones((4, 155, 240, 240), np.int16), lambda *step: steps.append(step))
-    assert labels.shape == (155, 240, 240) and (labels == 4).all()
-    assert steps == [(0, 0)]
+def test_predict_returns_labels_in_image_axes(segmenter):
+    def net(x):
+        out = torch.full((1, 3, *x.shape[2:]), -5.0)
+        out[0, 2, 30, 20, 12] = 5
+        return out
+
+    labels = segmenter.predict(net, np.ones((4, 155, 240, 240), np.int16))
+    assert np.argwhere(labels).tolist() == [[10, 20, 30]] and labels[10, 20, 30] == 4

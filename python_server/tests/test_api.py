@@ -57,7 +57,7 @@ def test_every_route_needs_login(client):
             response = client.request(method, path.replace("{", "").replace("}", ""))
             assert response.json()["code"] == 40001, (method, path)
             checked += 1
-    assert checked >= 16
+    assert checked >= 14
 
 
 @pytest.mark.parametrize("header", ["", "Bearer ", "Bearer a.b.c", create_token(10001)[:-3] + "abc"])
@@ -81,25 +81,13 @@ def test_login_failure(client, username, password):
     assert error(client.post("/api/auth/login", json={"username": username, "password": password})) == "登录失败"
 
 
-# ---------- 医生、模型 ----------
+# ---------- 医生 ----------
 
 def test_doctors_never_include_password(client):
     listed = client.post("/api/user/doctor-info/list")
     paged = client.post("/api/user/doctor-info/list/1/10", json={"doctorName": "", "doctorId": "10002", "doctorOffice": ""})
     assert "password" not in listed.text + paged.text
     assert len(data(listed)) == 2 and [d["doctorName"] for d in data(paged)["records"]] == ["林医生"]
-
-
-def test_models(client):
-    url = "/api/model/modelInfo"
-    data(client.post(url, json={"modelName": "新", "modelPath": "/a.pth", "modelDescribe": ""}))
-    model = data(client.get(url + "/list"))[-1]
-    data(client.post(url, json={**model, "modelName": "改名"}))
-    assert data(client.get(url + "/list/1/10"))["records"][-1] == {**model, "modelName": "改名"}
-    data(client.delete(f"{url}/{model['id']}"))
-    assert len(data(client.get(url + "/list"))) == 2
-    assert "已被删除" in error(client.post(url, json=model))
-    assert "modelPath" in error(client.post(url, json={"modelName": "缺路径"}))
 
 
 # ---------- 病例 ----------
@@ -162,11 +150,11 @@ def test_segment(client, worker, monkeypatch):
     data(upload(client))
     case = patients(client)["records"][0]
     worker.gate = Event()
-    job = data(client.post(f"{S}/1/{case['id']}"))
+    job = data(client.post(f"{S}/{case['id']}"))
     time.sleep(.05)
     current = data(client.get(S + "/jobs/current"))
-    assert (current["id"], current["patientId"], current["stage"], current["done"], current["total"]) == (job["id"], case["id"], "predicting", 87, 155)
-    assert "正在分割新病例" in error(client.post(f"{S}/1/{case['id']}"))
+    assert (current["id"], current["patientId"], current["stage"], current["done"], current["total"]) == (job["id"], case["id"], "saving", 87, 1270)
+    assert "正在分割新病例" in error(client.post(f"{S}/{case['id']}"))
     worker.gate.set()
     assert wait(client, job)["status"] == "done"
     assert data(client.get(S + "/jobs/current")) is None  # 结束后马上可以开始下一个
@@ -180,20 +168,18 @@ def test_segment_failure_keeps_case_pending(client, worker):
     folder = Path(data(upload(client)))
     case = patients(client)["records"][0]
     worker.error = SegmentationFailed("缺少 T2 影像，请补齐后重新导入")
-    job = wait(client, data(client.post(f"{S}/1/{case['id']}")))
+    job = wait(client, data(client.post(f"{S}/{case['id']}")))
     assert (job["status"], job["error"]) == ("failed", "缺少 T2 影像，请补齐后重新导入")
     assert patients(client)["records"][0]["id"] == case["id"]
     assert not list((folder / "slices").iterdir())  # 没有用上的切片不留在硬盘上
     worker.error = None
-    assert wait(client, data(client.post(f"{S}/1/{case['id']}")))["status"] == "done"
+    assert wait(client, data(client.post(f"{S}/{case['id']}")))["status"] == "done"
 
 
 def test_segment_rejects_missing_things(client):
     data(upload(client))
     case = patients(client)["records"][0]["id"]
-    assert "没有找到所选的模型" in error(client.post(f"{S}/99/{case}"))
-    assert "没有找到这个病例" in error(client.post(f"{S}/1/424242"))
-    assert "找不到权重文件" in error(client.post(f"{S}/2/{case}"))
+    assert "没有找到这个病例" in error(client.post(f"{S}/424242"))
     assert "重启过" in error(client.get(S + "/jobs/unknown"))
 
 
@@ -202,10 +188,10 @@ def test_slices(client, worker, tmp_path):
     case = patients(client)["records"][0]["id"]
     urls = []
     for _ in range(2):
-        wait(client, data(client.post(f"{S}/1/{case}")))
+        wait(client, data(client.post(f"{S}/{case}")))
         urls.append(patients(client, 1)["records"][0]["slices"] + "/result/se/80")
     shown = client.get(urls[1])
-    assert shown.content == b"png of " + worker.tasks[1][3].encode()
+    assert shown.content == b"png of " + worker.tasks[1][1].encode()
     assert (shown.headers["content-type"], shown.headers["cache-control"]) == ("image/png", "private, max-age=3600")
     # 重新分割后地址改变，上一次的切片已删除，影像还在
     assert "没有这张切片" in error(client.get(urls[0]))

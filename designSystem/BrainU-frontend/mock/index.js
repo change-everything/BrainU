@@ -11,10 +11,6 @@ const doctors = [
     { id: '2', doctorName: '林知夏', doctorId: 100002, doctorPhone: '13800000002', doctorEmail: 'lin@example.com', doctorOffice: '影像科', status: 1 },
     { id: '3', doctorName: '陈立', doctorId: 100003, doctorPhone: '13800000003', doctorEmail: 'chen@example.com', doctorOffice: '神经外科', status: 0 }
 ]
-let models = [
-    { id: '1', modelName: 'U-Net模型', modelPath: '/opt/brainu/models/unet.pth', modelDescribe: '四个模态作为四个通道一起输入的基础 U-Net。' },
-    { id: '2', modelName: 'Multi-modal U-Net模型', modelPath: '/opt/brainu/models/best_epoch.pth', modelDescribe: '四个模态各自编码、逐层交叉连接。' }
-]
 const caseId = i => String(1870000000000000100n + BigInt(i) * 1000n) // 和旧数据一样是 19 位，超出 JavaScript 能精确表示的整数
 const sliceBase = (id, seed) => `/api/tumor/segment/slices/${id}/demo${seed}`
 let patients = [
@@ -77,19 +73,6 @@ export default function mock(app) {
             (!doctorId || String(d.doctorId) === String(doctorId)) && (!doctorOffice || d.doctorOffice === doctorOffice)), req))
     })
 
-    app.get('/api/model/modelInfo/list', (req, res) => res.json(ok(models)))
-    app.get('/api/model/modelInfo/list/:pageNum/:pageSize', (req, res) => res.json(page(models, req)))
-    app.post('/api/model/modelInfo', json, (req, res) => {
-        const existing = models.find(m => m.id === req.body.id)
-        if (existing) Object.assign(existing, req.body)
-        else models.push({ ...req.body, id: String(Date.now()) })
-        res.json(ok())
-    })
-    app.delete('/api/model/modelInfo/:id', (req, res) => {
-        models = models.filter(m => m.id !== req.params.id)
-        res.json(ok())
-    })
-
     app.post('/api/tumor/segment/upload', (req, res) => {
         req.resume()
         req.on('end', () => {
@@ -109,13 +92,13 @@ export default function mock(app) {
     const jobView = () => {
         const elapsed = Date.now() - job.startedAt
         const part = elapsed / SEGMENT_MS
-        const [stage, total, share] = part < 0.15 ? ['loading', 0, 0] : part < 0.7 ? ['predicting', 155, (part - 0.15) / 0.55] : ['saving', 1270, (part - 0.7) / 0.3]
+        const [stage, total, share] = part < 0.15 ? ['loading', 0, 0] : part < 0.5 ? ['predicting', 0, 0] : ['saving', 1270, (part - 0.5) / 0.5]
         return { ...job, stage, total, done: Math.min(total, Math.floor(total * share)), elapsed }
     }
-    app.post('/api/tumor/segment/:modelId/:patientId', (req, res) => {
+    app.post('/api/tumor/segment/:patientId', (req, res) => {
         const patient = patients.find(p => p.id === req.params.patientId)
         if (job && job.status === 'running') return res.json({ code: 50001, msg: `正在分割${job.patientName}的影像，完成后才能开始下一个`, data: null })
-        const mine = job = { id: String(Date.now()), patientId: patient.id, patientName: patient.patientName, modelId: req.params.modelId, status: 'running', error: '', startedAt: Date.now() }
+        const mine = job = { id: String(Date.now()), patientId: patient.id, patientName: patient.patientName, status: 'running', error: '', startedAt: Date.now() }
         setTimeout(() => {
             if (patient.patientName === '罗建国') return Object.assign(mine, { status: 'failed', error: 'T1c 文件读不出来，可能已损坏' })
             Object.assign(patient, { isHandle: 1, slices: sliceBase(patient.id, patients.indexOf(patient)), handleBy: '100001', updateTime: Date.now() })

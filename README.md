@@ -110,7 +110,7 @@
 
 ```text
 浏览器 → Nginx → FastAPI :8000/api
-                    ├─ MySQL   医生、病例、模型、通知
+                    ├─ MySQL   医生、病例、通知
                     ├─ 影像目录   每个病例一个文件夹：MRI、分割结果、切片
                     └─ 推理子进程   由后端自动启动，一次分割一个病例
 ```
@@ -136,9 +136,9 @@
 
 ### 3. 推理设备
 
-默认依次尝试 NVIDIA GPU、Apple 芯片的 GPU 和 CPU，用 `BRAINU_DEVICE=cuda`、`mps` 或 `cpu` 可以固定。在一台 16 GB 内存的 Apple 芯片 Mac 上，用合成病例和测试权重实测：GPU 约 9 秒一例，CPU 约 1 分钟，结果相同。MONAI 模型用一个 BRATS2015 病例实测：GPU 约 15 秒一例，CPU 约 1 分 45 秒，结果几乎相同；用 CPU 时内存最多占用约 9 GB。
+默认依次尝试 NVIDIA GPU、Apple 芯片的 GPU 和 CPU，用 `BRAINU_DEVICE=cuda`、`mps` 或 `cpu` 可以固定。在一台 16 GB 内存的 Apple 芯片 Mac 上，用一个 BRATS2015 病例实测：GPU 约 15 秒一例，CPU 约 1 分 45 秒，结果几乎相同；用 CPU 时内存最多占用约 9 GB。
 
-权重需要用 `torch.save(model.state_dict(), 路径)` 保存。用 `DataParallel` 训练产生的 `module.` 前缀会自动处理。
+模型内置在代码里，不需要另外下载或配置：`python_server/models/monai-brats/model.pt`，来自 [MONAI 的 brats_mri_segmentation](https://huggingface.co/MONAI/brats_mri_segmentation)，用 BraTS 2018 训练。验证集 Dice 是整个肿瘤 0.90、肿瘤核心 0.86、增强肿瘤 0.79。官方注明不能用于诊断，来源和许可见同一文件夹的 `README.md`。
 
 ### 4. 输入数据不是任意 MRI 文件
 
@@ -157,11 +157,11 @@ Case001_T2.mha
 
 | 标签 | 含义 | 颜色 |
 | --- | --- | --- |
-| 1 | 坏死（MONAI 模型还包括非增强肿瘤） | 红 |
+| 1 | 坏死和非增强肿瘤 | 红 |
 | 2 | 水肿 | 绿 |
-| 3、4 | 非增强肿瘤、增强肿瘤（MONAI 模型只有 4） | 黄 |
+| 4 | 增强肿瘤 | 黄 |
 
-界面按 MONAI 模型的含义显示为“坏死/非增强”和“增强肿瘤”。用 U-Net 或多模态 U-Net 分割的病例，黄色区域还包括非增强肿瘤。
+以前用 U-Net 或多模态 U-Net 分割的病例还有标签 3（非增强肿瘤），也显示为黄色，这些病例的标签 1 只有坏死。
 
 ### 5. 体积和 3D 模型
 
@@ -259,14 +259,6 @@ CREATE TABLE IF NOT EXISTS brain_file (
   KEY idx_brain_file_file_id (file_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE IF NOT EXISTS model_info (
-  id INT NOT NULL AUTO_INCREMENT,
-  model_name VARCHAR(100) NOT NULL,
-  model_path VARCHAR(512) NOT NULL,
-  model_describe VARCHAR(1000) DEFAULT NULL,
-  PRIMARY KEY (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
 CREATE TABLE IF NOT EXISTS notify_info (
   id INT NOT NULL AUTO_INCREMENT,
   context VARCHAR(500) NOT NULL,
@@ -289,25 +281,6 @@ VALUES
 ```
 
 要立即处理所有明文密码，在 `python_server` 目录运行 `python -m app.hash_passwords`。
-
-准备权重。原来的 U-Net 权重没有公开，可以直接使用 [MONAI 的 brats_mri_segmentation](https://huggingface.co/MONAI/brats_mri_segmentation)，验证集 Dice 是整个肿瘤 0.90、肿瘤核心 0.86、增强肿瘤 0.79。它附带 Apache 2.0 许可证，注明不能用于诊断，训练数据 BraTS 2018 另有引用要求。
-
-```bash
-curl -L --create-dirs -o /opt/brainu/models/monai-brats.pt https://huggingface.co/MONAI/brats_mri_segmentation/resolve/a2fa482971ad70df6077ce5ee4f9ed5ca2ee3dc4/models/model.pt
-```
-
-添加模型记录，`model_path` 必须是后端能够读取的绝对路径：
-
-```sql
-INSERT INTO model_info (model_name, model_path, model_describe)
-VALUES (
-  'MONAI SegResNet',
-  '/opt/brainu/models/monai-brats.pt',
-  'MONAI 官方的 3D 脑肿瘤分割模型，用 BraTS 2018 训练'
-);
-```
-
-MONAI 的权重按层的名称自动识别，模型名称可以随意取。其他权重的模型名如果严格等于 `U-Net模型`，后端会使用 `UNet2D`；其他名称会使用 `Multi_Unet`，因此模型名称和权重结构必须匹配。
 
 创建最小权限数据库用户：
 
@@ -392,15 +365,14 @@ http://127.0.0.1:28088
 
 1. 登录后能进入病例页。
 2. 医生管理页面能读取初始化医生。
-3. 模型管理页面能读取模型记录。
-4. 上传符合命名要求的 MRI 病例目录。
-5. “待分割”列表最前面出现新病例。
-6. 选择模型开始分割，页面显示进度（U-Net 显示正在处理第几层，MONAI 模型一次处理整个影像）；刷新页面后进度还在。
-7. 影像目录里这个病例的文件夹出现 `result.mha` 和 `slices`。
-8. 病例移到“已分割”，页面显示分割后的影像。
-9. 打开全屏阅片，仅加载当前层及相邻层，而非一次请求全部切片图片。
-10. 右下角出现 3D 模型，肿瘤所在的一侧（左或右）与轴位图像一致。
-11. 关闭并反复打开查看器，浏览器内存和 GPU 上下文不持续增长。
+3. 上传符合命名要求的 MRI 病例目录。
+4. “待分割”列表最前面出现新病例。
+5. 点“开始分割”，页面显示进度；刷新页面后进度还在。
+6. 影像目录里这个病例的文件夹出现 `result.mha` 和 `slices`。
+7. 病例移到“已分割”，页面显示分割后的影像。
+8. 打开全屏阅片，仅加载当前层及相邻层，而非一次请求全部切片图片。
+9. 右下角出现 3D 模型，肿瘤所在的一侧（左或右）与轴位图像一致。
+10. 关闭并反复打开查看器，浏览器内存和 GPU 上下文不持续增长。
 
 ## 生产环境部署
 
@@ -412,7 +384,6 @@ http://127.0.0.1:28088
 /opt/brainu/
 ├── current/                 # 当前代码或发布包
 ├── releases/                # 历史发布版本
-├── models/                  # .pth 权重
 ├── venv/                    # Python 虚拟环境
 └── frontend/                # Vue dist
 
@@ -446,7 +417,7 @@ sudo chown root:brainu /etc/brainu/backend.env
 sudo chmod 640 /etc/brainu/backend.env
 ```
 
-不要把 `.env`、数据库密码或模型下载密钥提交到 Git。
+不要把 `.env` 或数据库密码提交到 Git。
 
 ### 3. 安装后端
 
@@ -481,7 +452,7 @@ sudo rsync -a --delete dist/ /opt/brainu/frontend/
 
 ### 5. systemd 服务
 
-先确认 `brainu` 用户能读取模型、读写影像目录。
+先确认 `brainu` 用户能读取代码目录、读写影像目录。
 
 ```ini
 # /etc/systemd/system/brainu-backend.service
@@ -608,7 +579,6 @@ mysql -h 127.0.0.1 -u brainu -p -e 'SELECT COUNT(*) FROM brainu_db.doctor_info;'
 
 - MySQL `brainu_db`。
 - 影像目录 `/var/lib/brainu/uploads`，包括 MRI、分割结果和切片。空间不够时可以不备份各病例的 `slices` 文件夹，恢复后用 `python -m app.rebuild_slices` 重新生成。
-- 模型权重目录 `/opt/brainu/models`。
 - 非 Git 管理的生产配置与密钥引用。
 
 示例：
@@ -620,7 +590,7 @@ rsync -a /var/lib/brainu/uploads/ /backup/brainu-uploads/
 
 ## 从 Java 版升级
 
-1. 先备份数据库。数据库沿用原来的表，不需要迁移数据。
+1. 先备份数据库。数据库沿用原来的表，不需要迁移数据。模型已经内置，`model_info` 表不再使用，可以保留。
 2. 按上文新建 `backend.env`，变量名与 Java 版不同。`BRAINU_UPLOAD_DIR` 沿用原来的上传目录，否则旧病例无法重新分割和下载结果。下文把它叫作影像目录。
 3. 把旧病例的切片从 MinIO 搬到影像目录，做法见下文。
 4. 前端和后端要一起更新，新前端不能搭配 Java 后端使用。Nginx 配置不用改。
@@ -705,11 +675,9 @@ sudo systemctl reload nginx
 
 通常是内存或显存不足。后端会自动重新启动推理进程，可以直接重试；仍然失败时查看后端日志里的退出码。
 
-### 找不到权重文件
+### 提示内置的模型文件缺失或损坏
 
-- `model_info.model_path` 必须是后端服务器上的绝对路径。
-- 模型名称必须与网络类型匹配。
-- Windows 路径不能直接用于 Linux 服务器。
+`python_server/models/monai-brats/model.pt` 应该随代码一起部署，大小 18.8 MB。用 `git checkout -- python_server/models` 恢复，或重新部署后端。
 
 ### 提示缺少某个模态
 

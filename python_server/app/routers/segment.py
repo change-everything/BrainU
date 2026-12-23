@@ -10,7 +10,7 @@ from sqlalchemy import select
 from app import stats, storage, surfaces
 from app.api import ApiError, ok
 from app.config import get_settings
-from app.db import BrainFile, Model, Notice, Patient, Session, now
+from app.db import BrainFile, Notice, Patient, Session, now
 from app.jobs import Job
 from app.routers.patients import PatientIn
 from data_loader.volumes import InputError
@@ -69,22 +69,17 @@ def get_job(job_id: str, request: Request):
     return ok(job.view())
 
 
-@router.post("/{model_id}/{patient_id}")
-def start_segment(model_id: int, patient_id: int, request: Request):
+@router.post("/{patient_id}")
+def start_segment(patient_id: int, request: Request):
     with Session() as session:
         patient = session.get(Patient, patient_id)
         file = session.scalar(select(BrainFile).where(BrainFile.patient_id == patient_id))
-        model = session.get(Model, model_id)
     if patient is None or file is None:
         raise ApiError("没有找到这个病例的影像文件，请重新导入")
-    if model is None:
-        raise ApiError("没有找到所选的模型，请刷新后重新选择")
-    if not Path(model.model_path).is_file():
-        raise ApiError("服务器上找不到权重文件，请在“模型”页检查路径")
     if not Path(file.upload_path).is_dir():
         raise ApiError("服务器上找不到这个病例的影像文件夹，请重新导入")
-    job = Job(patient_id, patient.patient_name, model_id, request.state.doctor_id, file.upload_path)
-    request.app.state.jobs.start(job, model.model_path, model.model_name)
+    job = Job(patient_id, patient.patient_name, request.state.doctor_id, file.upload_path)
+    request.app.state.jobs.start(job)
     return ok(job.view())
 
 

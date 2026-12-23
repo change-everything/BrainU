@@ -10,7 +10,6 @@ export const segmentJob = reactive({
     status: 'idle', // idle | running | failed
     patientId: null,
     patientName: '',
-    modelId: '',
     stage: 'loading', // loading | predicting | saving
     done: 0,
     total: 0,
@@ -19,8 +18,8 @@ export const segmentJob = reactive({
     finished: 0 // 每完成一次加一，页面据此刷新列表
 })
 
-function show({ patientId, patientName, modelId, stage, done, total, elapsed }) {
-    Object.assign(segmentJob, { status: 'running', error: '', patientId, patientName, modelId, stage, done, total, startedAt: Date.now() - elapsed })
+function show({ patientId, patientName, stage, done, total, elapsed }) {
+    Object.assign(segmentJob, { status: 'running', error: '', patientId, patientName, stage, done, total, startedAt: Date.now() - elapsed })
 }
 
 function failed(message) {
@@ -49,12 +48,12 @@ async function follow(job) {
     }
 }
 
-export async function startSegment(patient, modelId) {
+export async function startSegment(patient) {
     if (segmentJob.status === 'running') return
-    show({ patientId: patient.id, patientName: patient.patientName, modelId, stage: 'loading', done: 0, total: 0, elapsed: 0 })
+    show({ patientId: patient.id, patientName: patient.patientName, stage: 'loading', done: 0, total: 0, elapsed: 0 })
     let job
     try {
-        job = await startSegmentJob(modelId, patient.id)
+        job = await startSegmentJob(patient.id)
     } catch (error) {
         return failed(error.message)
     }
@@ -68,12 +67,10 @@ export async function resumeSegment() {
     if (job && segmentJob.status !== 'running') follow(job)
 }
 
-// 分割占前七成，保存切片占后三成。layers 是层谱上亮起的层数
+// 模型一次算完整个影像，没有逐层进度，所以只有保存切片时逐步前进。layers 是层谱上亮起的层数
 export function segmentProgress({ stage, done, total }) {
     const part = total ? done / total : 0
-    if (stage === 'saving') return { text: `正在保存切片，${Math.round(part * 100)}%`, percent: Math.round(70 + part * 30), layers: 155 }
-    // 3D 模型一次算完整个影像，没有逐层进度
-    if (stage === 'predicting' && !total) return { text: '正在分割整个影像', percent: 0, layers: 0 }
-    if (stage === 'predicting') return { text: `正在分割第 ${done} 层，共 ${total} 层`, percent: Math.round(part * 70), layers: done }
+    if (stage === 'saving') return { text: `正在保存切片，${Math.round(part * 100)}%`, percent: Math.round(40 + part * 60), layers: Math.round(part * 155) }
+    if (stage === 'predicting') return { text: '正在分割影像', percent: 10, layers: 0 }
     return { text: '正在读取影像和模型', percent: 0, layers: 0 }
 }

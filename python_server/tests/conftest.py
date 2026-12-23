@@ -24,7 +24,7 @@ class FakeWorker:
     """按 script 依次发出进度，存一张切片，再正常结束或失败"""
 
     def __init__(self):
-        self.script = [("predicting", 87, 155)]
+        self.script = [("predicting", 0, 0), ("saving", 87, 1270)]
         self.error = None
         self.gate = None
         self.tasks = []
@@ -33,9 +33,9 @@ class FakeWorker:
         self.tasks.append(task)
         for step in self.script:
             on_progress(*step)
-        target = Path(task[3], "se", "image_80.png")
+        target = Path(task[1], "se", "image_80.png")
         target.parent.mkdir(parents=True)
-        target.write_bytes(b"png of " + task[3].encode())
+        target.write_bytes(b"png of " + task[1].encode())
         if self.gate:
             self.gate.wait(5)
         if self.error:
@@ -56,14 +56,10 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(db, "connect", connect)
     monkeypatch.setattr(get_settings(), "brainu_upload_dir", tmp_path / "uploads")
     with TestClient(app) as test_client:
-        weights = tmp_path / "weights.pth"
-        weights.write_bytes(b"weights")
         with db.Session.begin() as session:
             session.add_all([
                 db.Doctor(doctor_id=10001, doctor_name="测试医生", doctor_office="影像科", password="plain-old", status=1),
                 db.Doctor(doctor_id=10002, doctor_name="林医生", doctor_office="神经外科", password="plain-old", status=0),
-                db.Model(id=1, model_name="多模态", model_path=str(weights)),
-                db.Model(id=2, model_name="路径不对", model_path=str(tmp_path / "none.pth")),
                 db.Patient(id=BIG_ID, patient_name="待处理", patient_age=33, is_handle=0, create_time=datetime(2026, 1, 5, 9)),
                 db.Notice(context="您有新患者等待处理:【待处理】", patient_id=BIG_ID, create_time=datetime(2026, 1, 5, 9)),
                 *(db.Patient(id=i, patient_name=f"旧病例{i}", is_handle=1, handle_by="10001" if i % 2 else "10002", img_path=f"resultEnv/{i}",

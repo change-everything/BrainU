@@ -41,9 +41,9 @@ export function getStats(base) {
 }
 
 // 开始分割后立即返回任务，再用任务 id 查询进度
-export function startSegmentJob(modelId, patientId) {
+export function startSegmentJob(patientId) {
     return request({
-        url: 'tumor/segment/' + modelId + '/' + patientId,
+        url: 'tumor/segment/' + patientId,
         method: 'POST'
     })
 }

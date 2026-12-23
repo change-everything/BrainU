@@ -62,11 +62,6 @@ class SegResNet(nn.Module):
         return self.conv_final(x)
 
 
-def is_segresnet(state):
-    """按层的名称识别权重，不依赖模型名称"""
-    return "convInit.conv.weight" in state
-
-
 def to_input(volume):
     """
     每个模态按自己的非零体素标准化，背景保持 0

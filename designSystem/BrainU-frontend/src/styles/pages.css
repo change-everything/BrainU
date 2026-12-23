@@ -480,44 +480,6 @@
     margin-top: 10px;
     min-width: 180px;
 }
-.choose {
-    width: min(560px, 100%);
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    margin-top: 10px;
-}
-.choose button {
-    display: flex;
-    text-align: left;
-    gap: 11px;
-    padding: 15px 16px;
-    border-radius: 14px;
-    background: var(--sheet);
-    box-shadow: inset 0 0 0 1px var(--line);
-}
-.choose b {
-    display: block;
-    font-weight: 600;
-}
-.choose .rad {
-    width: 18px;
-    height: 18px;
-    flex: none;
-    margin-top: 2px;
-    border-radius: 50%;
-    box-shadow: inset 0 0 0 1.6px var(--tick);
-}
-.choose [aria-checked="true"] {
-    box-shadow: inset 0 0 0 2px var(--blue);
-}
-.choose [aria-checked="true"] .rad {
-    box-shadow: inset 0 0 0 5.5px var(--blue);
-}
-.choose .sub {
-    display: block;
-    margin-top: 2px;
-}
 .empty.fill {
     flex: 1;
 }
@@ -792,54 +754,6 @@
     overflow: visible;
 }
 
-.models {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-    gap: 20px;
-    padding: 4px 28px 28px;
-}
-.models article {
-    display: flex;
-    flex-direction: column;
-    padding: 0 0 4px;
-}
-.unet {
-    width: 100%;
-    height: 190px;
-    padding: 28px 20px;
-    border-radius: 14px;
-    background: var(--fill);
-    margin-bottom: 16px;
-}
-.unet .in {
-    fill: var(--tick);
-}
-.unet .enc {
-    fill: var(--blue);
-}
-.unet .mid {
-    fill: var(--ink);
-}
-.unet .dec {
-    fill: var(--blue);
-    opacity: 0.45;
-}
-.unet path {
-    stroke: var(--blue);
-    opacity: 0.32;
-    stroke-width: 1;
-    fill: none;
-}
-.models .path {
-    margin-top: 8px;
-    color: var(--ink-3);
-    overflow-wrap: anywhere;
-}
-.ops {
-    display: flex;
-    gap: 6px;
-    margin-top: 14px;
-}
 .tb {
     padding: 0 28px 28px;
 }
@@ -1249,9 +1163,6 @@
         display: flex;
         padding: 0 4px;
     }
-    .choose {
-        grid-template-columns: 1fr;
-    }
     .wait {
         padding: 24px 16px;
     }
@@ -1268,10 +1179,6 @@
     }
     .drop {
         height: 150px;
-    }
-    .models {
-        grid-template-columns: 1fr;
-        padding: 0 14px 20px;
     }
     .bar {
         flex-wrap: wrap;

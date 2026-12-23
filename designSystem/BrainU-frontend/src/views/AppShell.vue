@@ -13,7 +13,6 @@ import { resumeSegment, segmentJob, segmentProgress } from '@/util/segmentJob'
 const NAV = [
   { path: '/cases', icon: 'cases', name: '病例' },
   { path: '/import', icon: 'upload', name: '导入' },
-  { path: '/models', icon: 'model', name: '模型' },
   { path: '/doctors', icon: 'doctor', name: '医生' },
   { path: '/guide', icon: 'guide', name: '说明' }
 ]

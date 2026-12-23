@@ -1,6 +1,6 @@
 <script setup>
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuTrigger, RadioGroupItem, RadioGroupRoot } from 'reka-ui'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
+import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuTrigger } from 'reka-ui'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppSegment from '@/components/ui/AppSegment.vue'
@@ -21,9 +21,7 @@ const BrainView = defineAsyncComponent(() => import('@/components/BrainView.vue'
 const CaseViewer = defineAsyncComponent(() => import('@/views/viewer/CaseViewer.vue'))
 
 const props = defineProps({
-  patient: { type: Object, required: true },
-  models: { type: Array, required: true },
-  modelsError: { type: String, default: '' }
+  patient: { type: Object, required: true }
 })
 const emit = defineEmits(['back', 'edit', 'deleted'])
 
@@ -48,7 +46,6 @@ const layer = computed({
 const wheel = wheelSteps(steps => { if (position.value) layer.value += steps })
 
 // ---------- 分割 ----------
-const modelId = ref('')
 const mine = computed(() => segmentJob.patientId === props.patient.id)
 const busy = computed(() => segmentJob.status === 'running')
 const running = computed(() => busy.value && mine.value)
@@ -58,19 +55,9 @@ const now = ref(Date.now())
 const timer = setInterval(() => { now.value = Date.now() }, 1000)
 onBeforeUnmount(() => clearInterval(timer))
 
-// 只有一个模型时直接选中；失败后保留上次用的模型，方便重试
-function pickModel() {
-  if (modelId.value) return
-  const last = failed.value && props.models.find(model => model.id === segmentJob.modelId)
-  const only = props.models.length === 1 && props.models[0]
-  if (last || only) modelId.value = (last || only).id
-}
-watch([() => props.models, failed], pickModel)
-onMounted(pickModel)
-
 function start() {
   now.value = Date.now()
-  startSegment(props.patient, modelId.value)
+  startSegment(props.patient)
 }
 
 // ---------- 病例 ----------
@@ -149,15 +136,8 @@ async function remove() {
       <form v-else class="wait" @submit.prevent="start">
         <div class="wait__sp"><LayerSpectrum :progress="0" label="还没有分割" /></div>
         <p v-if="failed" class="note-bar bad" role="alert"><AppIcon name="warn" />分割没有完成：{{ segmentJob.error }}</p>
-        <h3 v-else-if="models.length" class="h1">选一个模型开始分割</h3>
-        <p v-if="modelsError" class="note-bar bad"><AppIcon name="warn" />模型没有读取出来：{{ modelsError }}</p>
-        <p v-else-if="!models.length" class="sub">还没有模型，先到<RouterLink class="lk" to="/models">模型</RouterLink>页添加</p>
-        <RadioGroupRoot v-model="modelId" class="choose" aria-label="分割模型">
-          <RadioGroupItem v-for="model in models" :key="model.id" :value="model.id">
-            <span class="rad"></span><span><b>{{ model.modelName }}</b><span class="sub small">{{ model.modelDescribe || '没有填写说明' }}</span></span>
-          </RadioGroupItem>
-        </RadioGroupRoot>
-        <AppButton type="submit" kind="primary" size="l" :disabled="!modelId || busy">{{ failed ? '重新分割' : '开始分割' }}</AppButton>
+        <h3 v-else class="h1">还没有分割</h3>
+        <AppButton type="submit" kind="primary" size="l" :disabled="busy">{{ failed ? '重新分割' : '开始分割' }}</AppButton>
         <p v-if="busy" class="small sub">{{ segmentJob.patientName }}正在分割，完成后才能开始下一个</p>
       </form>
     </div>

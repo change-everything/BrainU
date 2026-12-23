@@ -11,7 +11,7 @@ from app import db
 from app.api import AUTH_EXPIRED, BAD_REQUEST, ApiError, fail
 from app.config import get_settings
 from app.jobs import Jobs
-from app.routers import auth, doctors, models, patients, segment
+from app.routers import auth, doctors, patients, segment
 from app.security import read_token
 
 MAX_UPLOAD = 1024 ** 3
@@ -68,7 +68,7 @@ async def show_bad_fields(request, error):
 
 
 api = APIRouter(prefix="/api")
-for module in (auth, doctors, models, patients, segment):
+for module in (auth, doctors, patients, segment):
     api.include_router(module.router)
 
 

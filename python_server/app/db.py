@@ -64,15 +64,6 @@ class BrainFile(Base):
     patient_id: Mapped[int] = mapped_column(unique=True)
 
 
-class Model(Base):
-    __tablename__ = "model_info"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    model_name: Mapped[str] = mapped_column(String(100))
-    model_path: Mapped[str] = mapped_column(String(512))
-    model_describe: Mapped[str | None] = mapped_column(String(1000))
-
-
 class Notice(Base):
     __tablename__ = "notify_info"
 

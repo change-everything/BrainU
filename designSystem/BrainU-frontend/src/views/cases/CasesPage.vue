@@ -11,7 +11,6 @@ import LayerSpectrum from '@/components/LayerSpectrum.vue'
 import CasePanel from './CasePanel.vue'
 import CaseRow from './CaseRow.vue'
 import PatientEditor from './PatientEditor.vue'
-import { listModel } from '@/api/modelInfo'
 import { listPatientIsHeadle, listPatientNotHeadle } from '@/api/patient'
 import { doctors } from '@/util/doctors'
 import { toast } from '@/util/feedback'
@@ -39,8 +38,6 @@ const error = ref('')
 const counts = reactive({ pending: '', done: '' })
 const query = reactive({ patientName: '', handleBy: null })
 const filtered = computed(() => Boolean(query.patientName.trim() || query.handleBy))
-const models = ref([])
-const modelsError = ref('')
 const editing = ref(false)
 const kept = ref(null) // 翻页或查找后，正在看的病例不在列表里时仍然保留
 
@@ -180,7 +177,6 @@ watch(() => segmentJob.finished, () => {
 onMounted(() => {
   load({ find: caseId.value })
   loadCounts()
-  listModel().then(list => { models.value = list || [] }).catch(reason => { modelsError.value = reason.message })
 })
 </script>
 
@@ -213,7 +209,7 @@ onMounted(() => {
     </section>
 
     <main class="sheet">
-      <CasePanel v-if="selected" :key="selected.id + (selected.slices || '')" :patient="selected" :models="models" :models-error="modelsError" @back="back" @edit="editing = true" @deleted="removed" />
+      <CasePanel v-if="selected" :key="selected.id + (selected.slices || '')" :patient="selected" @back="back" @edit="editing = true" @deleted="removed" />
       <div v-else class="empty fill"><div class="sp"><LayerSpectrum :progress="0" /></div><b>没有选中病例</b><template v-if="rows.length">在左边选一个病例查看影像</template></div>
     </main>
     <PatientEditor v-if="selected" v-model:open="editing" :patient="selected" @saved="load({ find: selected.id })" />

@@ -25,7 +25,6 @@ logger = logging.getLogger("brainu.jobs")
 class Job:
     patient_id: int
     patient_name: str
-    model_id: int
     doctor_id: str
     upload_path: str
     id: str = field(default_factory=lambda: uuid.uuid4().hex)
@@ -41,7 +40,7 @@ class Job:
         return storage.new_root(self.upload_path, self.id)
 
     def view(self):
-        return {"id": self.id, "patientId": str(self.patient_id), "patientName": self.patient_name, "modelId": str(self.model_id),
+        return {"id": self.id, "patientId": str(self.patient_id), "patientName": self.patient_name,
                 "status": self.status, "stage": self.stage, "done": self.done, "total": self.total, "error": self.error,
                 "elapsed": int((time.monotonic() - self.started) * 1000)}
 
@@ -53,14 +52,14 @@ class Jobs:
         self._current = None
         self._lock = Lock()
 
-    def start(self, job, model_path, model_name):
+    def start(self, job):
         with self._lock:
             if self._current is not None:
                 raise ApiError(f"正在分割{self._current.patient_name}的影像，完成后才能开始下一个")
             self._current = self._jobs[job.id] = job
             while len(self._jobs) > KEEP:
                 self._jobs.popitem(last=False)
-        task = (model_path, model_name, job.upload_path, str(storage.folder_of(job.slices)))
+        task = (job.upload_path, str(storage.folder_of(job.slices)))
         Thread(target=self._run, args=(job, task), daemon=True, name="brainu-job").start()
 
     def get(self, job_id):

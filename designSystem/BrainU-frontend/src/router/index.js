@@ -13,7 +13,6 @@ const router = createRouter({
             children: [
                 { path: '/cases', component: () => import('@/views/cases/CasesPage.vue'), meta: { title: '病例' } },
                 { path: '/import', component: () => import('@/views/ImportPage.vue'), meta: { title: '导入影像' } },
-                { path: '/models', component: () => import('@/views/ModelsPage.vue'), meta: { title: '模型' } },
                 { path: '/doctors', component: () => import('@/views/DoctorsPage.vue'), meta: { title: '医生' } },
                 { path: '/guide', component: () => import('@/views/GuidePage.vue'), meta: { title: '使用说明' } }
             ]
@@ -22,7 +21,6 @@ const router = createRouter({
         { path: '/newPatients', redirect: '/cases' },
         { path: '/workSpace', redirect: { path: '/cases', query: { tab: 'done' } } },
         { path: '/segment', redirect: '/import' },
-        { path: '/modelManage', redirect: '/models' },
         { path: '/doctorManage', redirect: '/doctors' },
         { path: '/getStart', redirect: '/guide' },
         { path: '/:rest(.*)*', redirect: '/cases' }
