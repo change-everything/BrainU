@@ -4,22 +4,23 @@ import { getCurrentJob, getSegmentJob, startSegmentJob } from '@/api/segment'
 const POLL_MS = 1000
 const MAX_MISSES = 5
 
+// 模型一次算完整个影像，没有逐层进度，所以只显示阶段和已用时间
+export const STAGES = { loading: '正在读取影像和模型', predicting: '正在分割影像' }
+
 // 任务在后端运行，这里只跟踪进度。状态放在页面之外，切换页面后仍能看到进行中的任务。
 // 后端同一时间只接受一个任务，所以这里也只保留一个。
 export const segmentJob = reactive({
     status: 'idle', // idle | running | failed
     patientId: null,
     patientName: '',
-    stage: 'loading', // loading | predicting | saving
-    done: 0,
-    total: 0,
+    stage: 'loading',
     startedAt: 0,
     error: '',
     finished: 0 // 每完成一次加一，页面据此刷新列表
 })
 
-function show({ patientId, patientName, stage, done, total, elapsed }) {
-    Object.assign(segmentJob, { status: 'running', error: '', patientId, patientName, stage, done, total, startedAt: Date.now() - elapsed })
+function show({ patientId, patientName, stage, elapsed }) {
+    Object.assign(segmentJob, { status: 'running', error: '', patientId, patientName, stage, startedAt: Date.now() - elapsed })
 }
 
 function failed(message) {
@@ -50,7 +51,7 @@ async function follow(job) {
 
 export async function startSegment(patient) {
     if (segmentJob.status === 'running') return
-    show({ patientId: patient.id, patientName: patient.patientName, stage: 'loading', done: 0, total: 0, elapsed: 0 })
+    show({ patientId: patient.id, patientName: patient.patientName, stage: 'loading', elapsed: 0 })
     let job
     try {
         job = await startSegmentJob(patient.id)
@@ -65,12 +66,4 @@ export async function resumeSegment() {
     if (segmentJob.status === 'running') return
     const job = await getCurrentJob().catch(() => null)
     if (job && segmentJob.status !== 'running') follow(job)
-}
-
-// 模型一次算完整个影像，没有逐层进度，所以只有保存切片时逐步前进。layers 是层谱上亮起的层数
-export function segmentProgress({ stage, done, total }) {
-    const part = total ? done / total : 0
-    if (stage === 'saving') return { text: `正在保存切片，${Math.round(part * 100)}%`, percent: Math.round(40 + part * 60), layers: Math.round(part * 155) }
-    if (stage === 'predicting') return { text: '正在分割影像', percent: 10, layers: 0 }
-    return { text: '正在读取影像和模型', percent: 0, layers: 0 }
 }

@@ -574,6 +574,22 @@
 .spec .d {
     fill: var(--blue);
 }
+.spec .d.busy {
+    animation: sweep 1.6s ease-in-out infinite alternate;
+}
+@keyframes sweep {
+    from {
+        clip-path: inset(0 100% 0 -30%);
+    }
+    to {
+        clip-path: inset(0 -30% 0 100%);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .spec .d.busy {
+        animation: none;
+    }
+}
 .spec .edema {
     fill: var(--ede);
 }
@@ -663,7 +679,7 @@
     width: min(100cqw, 100cqh);
     height: min(100cqw, 100cqh);
 }
-.slice__frame img,
+.slice__frame canvas,
 .slice__frame svg {
     position: absolute;
     max-width: none;

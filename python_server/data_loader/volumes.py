@@ -65,18 +65,19 @@ def voxel_size(folder):
     return tuple(reversed(reader.GetSpacing()))
 
 
-def load_result(folder, name):
+def load_result(folder, name, modal="Flair"):
     """
-    读取已经保存的分割结果和它对应的 Flair 影像
+    读取已经保存的分割结果和它对应的影像
     :param name: 分割结果的文件名
-    :return: Flair 影像、分割结果，都是 155 * 240 * 240，分割结果取值 0-4
+    :param modal: 哪一种影像
+    :return: 影像、分割结果，都是 155 * 240 * 240，分割结果取值 0-4
     """
     if not folder or not os.path.isdir(folder):
         raise InputError(f"找不到影像文件夹 {folder or ''}".strip())
     result = os.path.join(folder, name)
     if not os.path.isfile(result):
         raise InputError(f"影像文件夹里没有 {name}")
-    volume, labels = load_volume("Flair", find_files(folder)["Flair"]), load_volume("分割结果", result)
+    volume, labels = load_volume(modal, find_files(folder)[modal]), load_volume("分割结果", result)
     if not np.isin(labels, range(5)).all():
         raise InputError("分割结果里有 0 到 4 以外的标签")
     return volume, labels.astype(np.uint8)

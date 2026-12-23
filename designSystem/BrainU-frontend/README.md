@@ -41,7 +41,8 @@ npm run build
 | `src/views` | 页面。`cases` 是病例页，`viewer` 是全屏阅片 |
 | `src/components/ui` | 按钮、输入框、下拉、弹窗等基础控件，键盘操作和读屏由 Reka UI 处理 |
 | `src/components/LayerSpectrum.vue` | 层谱：每根竖线是一层扫描，彩色部分的高度是这一层的肿瘤面积 |
-| `src/scene` | 3D。`engraving.bin` 是登录页用的脑模型 |
+| `src/util/slices.js` | 读取整个影像，切出三个方向的每一层，并描出肿瘤的轮廓 |
+| `src/scene` | 3D。`volume.js` 用影像的灰度直接画出脑，`engraving.bin` 是登录页用的脑模型 |
 | `src/styles` | `app.css` 是颜色、圆角和阴影，深色在同一个文件里；另外两个是控件和页面样式 |
 | `mock` | 模拟数据，只在 `npm run mock` 时使用 |
 

@@ -1,4 +1,4 @@
-// 演示用的 3D 模型，与 phantom.js 的切片是同一个形状。真实模型由 python_server/app/surfaces.py 从 mha 提取。
+// 演示用的 3D 模型，与 phantom.js 是同一个形状。真实模型由 python_server/app/surfaces.py 从 mha 提取。
 import { COLORS, sample, TUMORS } from './phantom.js'
 
 const ROWS = 120

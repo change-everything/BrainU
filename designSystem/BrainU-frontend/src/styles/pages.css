@@ -95,7 +95,7 @@
 .rail .progress-ring svg {
     width: 44px;
     height: 44px;
-    transform: rotate(-90deg);
+    animation: spin 1.4s linear infinite;
 }
 .rail .progress-ring circle {
     fill: none;
@@ -106,13 +106,13 @@
     stroke: var(--blue);
     stroke-linecap: round;
 }
-.rail .progress-ring b {
+.rail .progress-ring .ico {
     position: absolute;
     inset: 0;
-    display: grid;
-    place-items: center;
-    font-size: 12px;
-    font-weight: 600;
+    width: 18px;
+    height: 18px;
+    margin: auto;
+    animation: none;
 }
 .pop.side {
     width: 244px;
@@ -605,6 +605,9 @@
 .sl .rng {
     flex: 1;
     min-width: 0;
+}
+.sl:where(.modals + *) {
+    margin-top: 8px;
 }
 .tips {
     margin-top: auto;

@@ -1,5 +1,5 @@
 // 三个方向切片之间的换算。体数据 x 向左、y 向后、z 向上，大小 240 × 240 × 155。
-// 后端把冠状位和矢状位上下补零到 240 行再上下翻转，所以图像第 r 行对应 z = 239 - 42 - r。
+// 冠状位和矢状位上下补零到 240 行再上下翻转，所以图像第 r 行对应 z = 239 - 42 - r。
 export const SIZE = 240
 export const DEPTH = 155
 export const PAD = 42
@@ -11,7 +11,7 @@ export const PLANES = {
     seFont: { key: 'seFont', name: '冠状位', count: SIZE, edges: ['上', '左', '下', '右'], ends: ['前侧', '后侧'] }
 }
 
-const rowOfAxial = z => SIZE - 1 - PAD - z
+export const rowOfAxial = z => SIZE - 1 - PAD - z
 const clamp = (value, max) => Math.min(max, Math.max(0, value))
 
 // position = { se: z, seSide: x, seFont: y }，返回某个方向上十字线在图像里的像素位置

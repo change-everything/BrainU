@@ -1,4 +1,4 @@
-// 演示用的体积和每层面积，与 phantom.js 的切片是同一个形状。真实数据由 python_server/app/stats.py 从 mha 数出来。
+// 演示用的体积和每层面积，与 phantom.js 是同一个形状。真实数据由 python_server/app/stats.py 从 mha 数出来。
 import { sample, TUMORS } from './phantom.js'
 
 const COUNTS = { se: 155, seFont: 240, seSide: 240 }

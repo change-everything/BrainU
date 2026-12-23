@@ -1,50 +1,91 @@
-import { sliceUrl } from '@/api/segment'
-import { SIZE } from './geometry'
+import { getScan, getThumbnail } from '@/api/segment'
+import { DEPTH, PAD, rowOfAxial, SIZE } from './geometry'
 
-// 后端把分割结果直接涂在切片上，颜色见 storage.py 的 LABEL_COLORS。影像本身是灰色的，
-// 所以能按颜色还原出每个区域，再用界面的颜色画成轮廓，不挡住下面的影像。
-const COLORS = [['necrosis', 255, 69, 0], ['edema', 127, 255, 0], ['tumor', 240, 230, 140]]
+// 整个影像一次读进内存，每一层都在这里切出来，翻层不再请求服务器。
+// 格式见 python_server/app/scan.py：先是每个体素 1 字节的灰度，接着每个体素 1 字节的标签，依次按 z、y、x 排列。
+const LAYER = SIZE * SIZE
+const NAMES = [null, 'necrosis', 'edema', 'tumor', 'tumor'] // 标签对应的区域
+const COLORS = [null, [255, 69, 0], [127, 255, 0], [240, 230, 140], [240, 230, 140]] // 下载的图片里用的颜色，与 storage.py 的 LABEL_COLORS 一致
 
-const KEEP = 48
-const cache = new Map()
+const KEEP = 60
+const thumbnails = new Map()
+let latest = { base: '', request: null }
 
-function loadImage(url) {
-    return new Promise((resolve, reject) => {
-        const image = new Image()
-        image.onload = () => resolve(image)
-        image.onerror = () => reject(Object.assign(new Error('这一层没有加载出来'), { url }))
-        image.src = url
-    })
+async function read(request, depth) {
+    const buffer = await (await request).arrayBuffer()
+    if (buffer.byteLength !== 2 * depth * LAYER) throw new Error('影像不完整')
+    return { gray: new Uint8Array(buffer, 0, depth * LAYER), labels: new Uint8Array(buffer, depth * LAYER) }
 }
 
-export function pixelsOf(image) {
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = SIZE
-    const context = canvas.getContext('2d', { willReadFrequently: true })
-    context.drawImage(image, 0, 0, SIZE, SIZE)
-    return context.getImageData(0, 0, SIZE, SIZE)
-}
-
-function masksOf(image) {
-    const { data } = pixelsOf(image)
-    const masks = {}
-    for (let i = 0; i < SIZE * SIZE; i++) {
-        const [r, g, b] = [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]]
-        if (Math.max(r, g, b) - Math.min(r, g, b) < 24) continue
-        let name = ''
-        let best = Infinity
-        for (const [region, red, green, blue] of COLORS) {
-            const distance = (r - red) ** 2 + (g - green) ** 2 + (b - blue) ** 2
-            if (distance < best) [name, best] = [region, distance]
-        }
-        const mask = masks[name] || (masks[name] = new Uint8Array(SIZE * SIZE))
-        mask[i] = 1
+// 只保留最近一个病例，病例页和全屏阅片的三个方向共用
+export function loadScan(base) {
+    if (latest.base !== base) {
+        const mine = latest = { base, request: read(getScan(base), DEPTH) }
+        mine.request.catch(() => { if (latest === mine) latest = { base: '', request: null } }) // 失败的不保留，下次重新读取
     }
-    return masks
+    return latest.request
+}
+
+// 只有肿瘤最大的一层轴位，给病例列表用
+export function loadThumbnail(base) {
+    const request = thumbnails.get(base) || read(getThumbnail(base), 1)
+    request.catch(() => thumbnails.delete(base))
+    thumbnails.delete(base)
+    thumbnails.set(base, request)
+    if (thumbnails.size > KEEP) thumbnails.delete(thumbnails.keys().next().value)
+    return request
+}
+
+// 切出一层。冠状位和矢状位上下留空补到 240 行，头顶朝上
+export function cut(scan, plane, index) {
+    if (plane === 'se') {
+        const part = data => data.subarray(index * LAYER, (index + 1) * LAYER)
+        return { gray: part(scan.gray), labels: part(scan.labels) }
+    }
+    const slice = { gray: new Uint8Array(LAYER), labels: new Uint8Array(LAYER) }
+    const [start, step] = plane === 'seFont' ? [index * SIZE, 1] : [index, SIZE]
+    for (let row = PAD, i = row * SIZE; row < PAD + DEPTH; row++) {
+        for (let column = 0, from = rowOfAxial(row) * LAYER + start; column < SIZE; column++, i++, from += step) {
+            slice.gray[i] = scan.gray[from]
+            slice.labels[i] = scan.labels[from]
+        }
+    }
+    return slice
+}
+
+// painted 为 true 时把分割结果涂在影像上
+export function draw(canvas, { gray, labels }, painted) {
+    canvas.width = canvas.height = SIZE
+    const context = canvas.getContext('2d')
+    const image = context.createImageData(SIZE, SIZE)
+    for (let i = 0; i < LAYER; i++) {
+        const color = painted && COLORS[labels[i]]
+        for (let c = 0; c < 3; c++) image.data[i * 4 + c] = color ? color[c] : gray[i]
+        image.data[i * 4 + 3] = 255
+    }
+    context.putImageData(image, 0, 0)
+}
+
+export async function slicePng(base, plane, index, painted) {
+    const canvas = document.createElement('canvas')
+    draw(canvas, cut(await loadScan(base), plane, index), painted)
+    const file = await new Promise(resolve => canvas.toBlob(resolve))
+    if (!file) throw new Error('浏览器没有生成图片，请重试')
+    return file
+}
+
+// 各区域的轮廓，键是区域名称，没有的区域不出现
+export function outlines({ labels }) {
+    const masks = {}
+    for (let i = 0; i < LAYER; i++) {
+        const name = NAMES[labels[i]]
+        if (name) (masks[name] || (masks[name] = new Uint8Array(LAYER)))[i] = 1
+    }
+    return Object.fromEntries(Object.entries(masks).map(([name, mask]) => [name, outline(mask)]))
 }
 
 // 把一个区域描成轮廓（marching squares）。先和相邻像素稍微平均，去掉锯齿；中心的权重大于一半，单个像素的病灶也不会消失
-export function outline(mask) {
+function outline(mask) {
     const width = SIZE + 2 // 外面补一圈空的，保证轮廓封闭
     const field = new Float32Array(width * width)
     const at = (column, row) => (column < 0 || row < 0 || column >= SIZE || row >= SIZE ? 0 : mask[row * SIZE + column])
@@ -112,23 +153,4 @@ export function outline(mask) {
 const SEGMENTS = {
     1: ['bl'], 2: ['rb'], 3: ['rl'], 4: ['tr'], 5: ['tl', 'br'], 6: ['tb'], 7: ['tl'],
     8: ['lt'], 9: ['bt'], 10: ['lb', 'rt'], 11: ['rt'], 12: ['lr'], 13: ['br'], 14: ['lb']
-}
-
-// 一层切片：原始影像的地址和各区域的轮廓
-export function loadSlice(base, plane, index) {
-    const key = `${base}/${plane}/${index}`
-    let request = cache.get(key)
-    if (!request) {
-        const original = sliceUrl(base, plane, index, true)
-        request = Promise.all([loadImage(original), loadImage(sliceUrl(base, plane, index))]).then(([image, painted]) => {
-            const paths = {}
-            Object.entries(masksOf(painted)).forEach(([name, mask]) => { paths[name] = outline(mask) })
-            return { key, url: original, image, paths }
-        })
-        request.catch(() => cache.delete(key)) // 失败的不保留，翻到这一层时重新读取
-    }
-    cache.delete(key)
-    cache.set(key, request)
-    if (cache.size > KEEP) cache.delete(cache.keys().next().value)
-    return request
 }

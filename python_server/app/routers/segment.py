@@ -7,7 +7,7 @@ from fastapi import APIRouter, Form, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 
-from app import stats, storage, surfaces
+from app import scan, stats, storage, surfaces, volume
 from app.api import ApiError, ok
 from app.config import get_settings
 from app.db import BrainFile, Notice, Patient, Session, now
@@ -83,17 +83,8 @@ def start_segment(patient_id: int, request: Request):
     return ok(job.view())
 
 
-@router.get("/slices/{patient_id}/{version}/{layer}/{view}/{index}", response_class=FileResponse)
-def get_slice(patient_id: int, version: str, layer: Literal["result", "original"], view: Literal["se", "seFont", "seSide"], index: int):
-    """一张切片。layer 是 result（叠加分割结果）或 original，view 是 se（轴位）、seFont（冠状位）或 seSide（矢状位）"""
-    # 地址不带 .png：Nginx 常把图片后缀当成静态文件处理，不会转到后端
-    with Session() as session:
-        root = session.scalar(select(Patient.img_path).where(Patient.id == patient_id))
-    # 只用数据库里的路径，地址里的 version 仅用来核对
-    file = storage.slice_file(root, layer, view, index) if root and root.rsplit("/", 1)[-1] == version else None
-    if file is None or not file.is_file():
-        raise ApiError("服务器上没有这张切片，请刷新后重试。仍然没有时，请联系管理员重新生成切片")
-    return FileResponse(file, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
+# 内容已经用 gzip 压缩，浏览器收到后自动解开
+PACKED = {"Content-Encoding": "gzip", "Cache-Control": "private, max-age=3600"}
 
 
 def _find_case(patient_id, version):
@@ -102,7 +93,8 @@ def _find_case(patient_id, version):
         root, upload_path = session.execute(
             select(Patient.img_path, BrainFile.upload_path).join(BrainFile, BrainFile.patient_id == Patient.id, isouter=True)
             .where(Patient.id == patient_id)).one_or_none() or (None, None)
-    if not root or root.rsplit("/", 1)[-1] != version or not storage.folder_of(root).is_dir():
+    # 只用数据库里的路径，地址里的 version 仅用来核对
+    if not root or root.rsplit("/", 1)[-1] != version:
         raise ApiError("服务器上没有这个病例的切片，请刷新后重试")
     return root, upload_path
 
@@ -128,6 +120,28 @@ def get_surfaces(patient_id: int, version: str):
     except (InputError, storage.StorageError) as error:
         raise ApiError(str(error)) from error
     return FileResponse(file, media_type="model/gltf-binary", headers={"Cache-Control": "private, max-age=3600"})
+
+
+@router.get("/slices/{patient_id}/{version}/volume/{modal}", response_class=FileResponse)
+def get_volume(patient_id: int, version: str, modal: Literal["Flair", "T1", "T1c", "T2"]):
+    """画立体的脑用的影像和分割结果，格式见 volume.build。第一次读取时生成，需要几秒"""
+    root, upload_path = _find_case(patient_id, version)
+    try:
+        file = volume.find_or_build(root, upload_path, modal)
+    except (InputError, storage.StorageError) as error:
+        raise ApiError(str(error)) from error
+    return FileResponse(file, media_type="application/octet-stream", headers=PACKED)
+
+
+@router.get("/slices/{patient_id}/{version}/{name}", response_class=FileResponse)
+def get_scan(patient_id: int, version: str, name: Literal["scan", "thumbnail"]):
+    """切片用的整个影像和分割结果，或者列表里的一层，格式见 scan.save"""
+    root, upload_path = _find_case(patient_id, version)
+    try:
+        file = scan.find_or_build(root, upload_path, {"scan": scan.SCAN_FILE, "thumbnail": scan.THUMBNAIL_FILE}[name])
+    except (InputError, storage.StorageError) as error:
+        raise ApiError(str(error)) from error
+    return FileResponse(file, media_type="application/octet-stream", headers=PACKED)
 
 
 @router.get("/downloadTumor")

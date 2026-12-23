@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { useRoute, useRouter } from 'vue-router'
 import AccountMenu from '@/components/AccountMenu.vue'
@@ -8,7 +8,7 @@ import BrandMark from '@/components/BrandMark.vue'
 import { getAllNotify } from '@/api/segment'
 import { loadDoctors } from '@/util/doctors'
 import { toast } from '@/util/feedback'
-import { resumeSegment, segmentJob, segmentProgress } from '@/util/segmentJob'
+import { resumeSegment, segmentJob } from '@/util/segmentJob'
 
 const NAV = [
   { path: '/cases', icon: 'cases', name: '病例' },
@@ -20,7 +20,6 @@ const route = useRoute()
 const router = useRouter()
 const notices = ref([])
 const noticeOpen = ref(false)
-const percent = computed(() => segmentProgress(segmentJob).percent)
 
 async function loadNotices() {
   const list = await getAllNotify().catch(() => null) // 通知不是主要内容，读取失败时不打断当前操作
@@ -57,10 +56,10 @@ onMounted(() => {
       <BrandMark class="logo" />
       <RouterLink v-for="item in NAV" :key="item.path" class="nav" :to="item.path"><AppIcon :name="item.icon" />{{ item.name }}</RouterLink>
       <span class="gap"></span>
-      <button v-if="segmentJob.status === 'running'" type="button" class="progress-ring" :aria-label="`正在分割${segmentJob.patientName}，${percent}%`"
+      <button v-if="segmentJob.status === 'running'" type="button" class="progress-ring" :aria-label="'正在分割' + segmentJob.patientName"
         :title="'正在分割' + segmentJob.patientName" @click="openCase(segmentJob.patientId)">
-        <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" /><circle cx="20" cy="20" r="16" class="on" pathLength="100" :stroke-dasharray="percent + ' 100'" /></svg>
-        <b>{{ percent }}</b>
+        <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" /><circle cx="20" cy="20" r="16" class="on" pathLength="100" stroke-dasharray="28 100" /></svg>
+        <AppIcon name="cases" />
       </button>
       <PopoverRoot v-model:open="noticeOpen">
         <PopoverTrigger class="nav bell" :class="{ lit: noticeOpen }" :aria-label="`待处理 ${notices.length} 个`" @click="loadNotices">

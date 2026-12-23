@@ -1,3 +1,4 @@
+import gzip
 import json
 import shutil
 import time
@@ -57,7 +58,7 @@ def test_every_route_needs_login(client):
             response = client.request(method, path.replace("{", "").replace("}", ""))
             assert response.json()["code"] == 40001, (method, path)
             checked += 1
-    assert checked >= 14
+    assert checked >= 15
 
 
 @pytest.mark.parametrize("header", ["", "Bearer ", "Bearer a.b.c", create_token(10001)[:-3] + "abc"])
@@ -153,7 +154,7 @@ def test_segment(client, worker, monkeypatch):
     job = data(client.post(f"{S}/{case['id']}"))
     time.sleep(.05)
     current = data(client.get(S + "/jobs/current"))
-    assert (current["id"], current["patientId"], current["stage"], current["done"], current["total"]) == (job["id"], case["id"], "saving", 87, 1270)
+    assert (current["id"], current["patientId"], current["stage"]) == (job["id"], case["id"], "predicting")
     assert "正在分割新病例" in error(client.post(f"{S}/{case['id']}"))
     worker.gate.set()
     assert wait(client, job)["status"] == "done"
@@ -183,55 +184,40 @@ def test_segment_rejects_missing_things(client):
     assert "重启过" in error(client.get(S + "/jobs/unknown"))
 
 
-def test_slices(client, worker, tmp_path):
+def test_scan_follows_the_latest_result(client, worker, tmp_path):
     folder = Path(data(upload(client)))
     case = patients(client)["records"][0]["id"]
     urls = []
     for _ in range(2):
         wait(client, data(client.post(f"{S}/{case}")))
-        urls.append(patients(client, 1)["records"][0]["slices"] + "/result/se/80")
+        urls.append(patients(client, 1)["records"][0]["slices"] + "/scan")
     shown = client.get(urls[1])
-    assert shown.content == b"png of " + worker.tasks[1][1].encode()
-    assert (shown.headers["content-type"], shown.headers["cache-control"]) == ("image/png", "private, max-age=3600")
+    assert shown.content == b"scan of " + worker.tasks[1][1].encode()
+    assert (shown.headers["content-encoding"], shown.headers["cache-control"]) == ("gzip", "private, max-age=3600")
     # 重新分割后地址改变，上一次的切片已删除，影像还在
-    assert "没有这张切片" in error(client.get(urls[0]))
+    assert "没有这个病例的切片" in error(client.get(urls[0]))
     assert len(list((folder / "slices").iterdir())) == 1 and (folder / "Case_T1.mha").is_file()
     # 影像保存目录搬走后，数据库不用改
     shutil.move(tmp_path / "uploads", tmp_path / "moved")
-    assert "没有这张切片" in error(client.get(urls[1]))
     get_settings().brainu_upload_dir = tmp_path / "moved"
     assert client.get(urls[1]).content == shown.content
 
 
-def test_slices_exported_from_minio(client, tmp_path):
-    file = tmp_path / "uploads/resultEnv/12/original/seSide/image_239.png"
+@pytest.mark.parametrize("path", ["12/13/scan", "13/12/scan", f"{BIG_ID}/x/scan", "12/12/other", "12/12/scan.gz", "12/12/result/se/80"])
+def test_wrong_scan_address(client, tmp_path, path):
+    file = tmp_path / "uploads/resultEnv/12/scan.gz"
     file.parent.mkdir(parents=True)
-    file.write_bytes(b"old png")
-    base = patients(client, 1)["records"][0]["slices"]
-    assert client.get(base + "/original/seSide/239").content == b"old png"
+    file.write_bytes(gzip.compress(b"scan"))
+    assert client.get(f"{S}/slices/12/12/scan").content == b"scan"
+    response = client.get(f"{S}/slices/{path}")
+    assert response.content != b"scan" and response.json().get("code") != 0
 
 
-@pytest.mark.parametrize("path", ["12/13/result/se/80", "13/12/result/se/80", "12/12/result/se/81", "12/12/other/se/80",
-                                  "12/12/result/xx/80", "12/12/result/se/-1", "12/12/result/se/a", f"{BIG_ID}/x/result/se/80"])
-def test_wrong_slice_address(client, tmp_path, path):
-    file = tmp_path / "uploads/resultEnv/12/se/image_80.png"
-    file.parent.mkdir(parents=True)
-    file.write_bytes(b"png")
-    assert client.get(f"{S}/slices/12/12/result/se/80").content == b"png"
-    error(client.get(f"{S}/slices/{path}"))
-
-
-def test_cookie_only_opens_slices(client):
-    """<img> 只能带 cookie。其他接口不认 cookie，别的网站就不能借用登录状态修改数据"""
-    token = client.headers.pop("Authorization").removeprefix("Bearer ")
-    client.cookies.set("UserToken", token)
-    assert "没有这张切片" in error(client.get(S + "/slices/12/12/result/se/80"))
-    others = [("GET", "/api/tumor/notify-info"), ("DELETE", "/api/user/patient/12"), ("GET", S + "/downloadTumor?patientId=12"),
-              ("POST", S + "/slices/12"), ("GET", S + "/slicesx/12/12/result/se/80")]
+def test_cookie_opens_nothing(client):
+    """只认请求头，别的网站就不能借用浏览器里的登录状态"""
+    client.cookies.set("UserToken", client.headers.pop("Authorization").removeprefix("Bearer "))
+    others = [("GET", S + "/slices/12/12/scan"), ("GET", "/api/tumor/notify-info"), ("DELETE", "/api/user/patient/12")]
     assert [client.request(*other).json()["code"] for other in others] == [40001] * len(others)
-    client.cookies.clear()
-    client.cookies.set("UserToken", token[:-3] + "abc")
-    assert client.get(S + "/slices/12/12/result/se/80").json()["code"] == 40001
 
 
 def test_download_result(client):

@@ -7,7 +7,8 @@ const props = defineProps({
   layers: { type: Object, default: null }, // caseStats.js 里一个方向的数据。没有时只画刻度
   count: { type: Number, default: DEPTH },
   show: { type: Object, default: () => ({ edema: true, tumor: true, necrosis: true }) },
-  progress: { type: Number, default: -1 }, // 0 到 count，分割进行到第几层
+  progress: { type: Number, default: -1 }, // 0 到 count，亮起多少层
+  busy: Boolean, // 正在分割，亮光来回扫过
   scrub: Boolean, // 可以拖动选层
   label: { type: String, default: '各层肿瘤面积' },
   text: { type: String, default: '' }, // 读屏时对当前层的说明
@@ -41,17 +42,18 @@ const dome = i => {
 }
 const column = (i, height) => `M${(i + (1 - bar.value) / 2).toFixed(2)} ${(50 - height / 2).toFixed(1)}h${bar.value}v${height.toFixed(1)}h-${bar.value}z`
 
+const lit = computed(() => (props.busy ? props.count : props.progress))
 const ticks = computed(() => {
   let path = ''
   for (let i = 0; i < props.count; i++) {
-    const height = props.progress >= 0 ? dome(i) : props.mini ? (isBrain(i) ? 7 : 3) : (isBrain(i) ? 9 : 4)
+    const height = lit.value >= 0 ? dome(i) : props.mini ? (isBrain(i) ? 7 : 3) : (isBrain(i) ? 9 : 4)
     path += column(i, height)
   }
   return path
 })
 const finished = computed(() => {
   let path = ''
-  for (let i = 0; i < Math.min(props.progress, props.count); i++) path += column(i, dome(i))
+  for (let i = 0; i < Math.min(lit.value, props.count); i++) path += column(i, dome(i))
   return path
 })
 const regions = computed(() => ['edema', 'tumor', 'necrosis'].filter(key => props.layers && props.show[key]).map(key => ({
@@ -87,7 +89,7 @@ function key(event) {
     @pointerdown="press" @pointermove="dragging && follow($event)" @pointerup="dragging = false" @pointercancel="dragging = false" @keydown="key">
     <svg :viewBox="`0 0 ${count} 100`" preserveAspectRatio="none" aria-hidden="true">
       <path class="t" :d="ticks" />
-      <path v-if="progress > 0" class="d" :d="finished" />
+      <path v-if="lit > 0" class="d" :class="{ busy }" :d="finished" />
       <path v-for="region in regions" :key="region.key" :class="region.key" :d="region.path" />
     </svg>
     <i v-if="scrub" class="hand" :style="{ left: (value + 0.5) / count * 100 + '%' }"></i>

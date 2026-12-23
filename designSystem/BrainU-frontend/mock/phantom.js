@@ -1,8 +1,4 @@
-// 生成一个模拟脑部 MRI 的切片，只用于界面预览，不是真实影像。
-import zlib from 'node:zlib'
-
-const SIZE = 240
-const PAD = 42 // 与后端一致：冠状位、矢状位上下补零到 240
+// 一个模拟的脑部 MRI，只用于界面预览，不是真实影像。
 const COLORS = { 1: [255, 69, 0], 2: [127, 255, 0], 3: [240, 230, 140], 4: [240, 230, 140] }
 const TUMORS = [
     { x: -0.42, y: -0.3, z: 0.18, r: 0.4 },
@@ -36,47 +32,4 @@ function sample(x, y, z, tumor) {
     return [Math.min(1, value + (grain - Math.floor(grain) - 0.5) * 0.06), label]
 }
 
-function crc32(buffer) {
-    let crc = ~0
-    for (let i = 0; i < buffer.length; i++) {
-        crc ^= buffer[i]
-        for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1))
-    }
-    return ~crc >>> 0
-}
-
-function chunk(type, data) {
-    const body = Buffer.concat([Buffer.from(type), data])
-    const out = Buffer.alloc(body.length + 8)
-    out.writeUInt32BE(data.length, 0)
-    body.copy(out, 4)
-    out.writeUInt32BE(crc32(body), body.length + 4)
-    return out
-}
-
-function slicePng(plane, index, overlay, seed) {
-    const tumor = TUMORS[seed % TUMORS.length]
-    const raw = Buffer.alloc((SIZE * 3 + 1) * SIZE)
-    for (let row = 0; row < SIZE; row++) {
-        for (let col = 0; col < SIZE; col++) {
-            const z = SIZE - 1 - row - PAD
-            const [value, label] = plane === 'se' ? sample(col, row, index, tumor)
-                : plane === 'seFont' ? sample(col, index, z, tumor)
-                    : sample(index, col, z, tumor)
-            const at = row * (SIZE * 3 + 1) + 1 + col * 3
-            const rgb = overlay && label ? COLORS[label] : [value * 255, value * 255, value * 255]
-            for (let c = 0; c < 3; c++) raw[at + c] = rgb[c]
-        }
-    }
-    const header = Buffer.alloc(13)
-    header.writeUInt32BE(SIZE, 0)
-    header.writeUInt32BE(SIZE, 4)
-    header[8] = 8
-    header[9] = 2
-    return Buffer.concat([
-        Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-        chunk('IHDR', header), chunk('IDAT', zlib.deflateSync(raw, { level: 1 })), chunk('IEND', Buffer.alloc(0))
-    ])
-}
-
-export { COLORS, sample, slicePng, TUMORS }
+export { COLORS, sample, TUMORS }

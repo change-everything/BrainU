@@ -2,11 +2,12 @@
 import logging
 import os
 import pickle
+from pathlib import Path
 
 import numpy as np
 import torch
 
-from app import storage
+from app import scan, storage
 from app.config import ROOT, get_settings
 from data_loader.data_loader_self import DataLoaderSelf
 from data_loader.volumes import InputError, find_files
@@ -59,15 +60,15 @@ class Segmenter:
         """
         :param folder: 病例文件夹，分割结果也写在这里
         :param target: 切片保存到哪个文件夹
-        :param on_progress: 参数是阶段（loading、predicting、saving）、已完成数和总数
+        :param on_progress: 参数是阶段：loading、predicting。模型一次算完整个影像，没有更细的进度
         """
-        on_progress("loading", 0, 0)
-        storage.create_folders(target)
+        on_progress("loading")
+        storage.create_folder(target)
         files = find_files(folder)
         volume, truth = DataLoaderSelf.get_subject(folder)
         net = self.load()
 
-        on_progress("predicting", 0, 0)  # 一次算完整个影像，没有逐层进度
+        on_progress("predicting")
         labels = self.predict(net, volume)
         save_array_as_mha(labels, os.path.join(folder, storage.RESULT_FILE), reference=files["Flair"])
 
@@ -76,4 +77,4 @@ class Segmenter:
             dice = cal_subject_dice_whole_tumor(torch.from_numpy(labels), torch.from_numpy(truth.astype(np.int64)))
             logger.info("整个肿瘤区域的 Dice：%.4f", dice)
 
-        storage.save_slices(target, volume[0], labels, lambda done, total: on_progress("saving", done, total))
+        scan.save(Path(target), volume[0], labels)

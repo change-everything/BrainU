@@ -1,4 +1,5 @@
 """测试用内存里的 SQLite 代替 MySQL，用假的推理进程，不需要启动任何服务"""
+import gzip
 import os
 from datetime import datetime
 from pathlib import Path
@@ -11,7 +12,7 @@ os.environ.update(MYSQL_USER="test", MYSQL_PASSWORD="test", BRAINU_JWT_SECRET="t
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import db  # noqa: E402
+from app import db, scan  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.main import app  # noqa: E402
 from app.security import create_token  # noqa: E402
@@ -21,21 +22,19 @@ BIG_ID = 1870000000000000123  # 旧数据的病例号超出 JavaScript 的安全
 
 
 class FakeWorker:
-    """按 script 依次发出进度，存一张切片，再正常结束或失败"""
+    """发出进度，存下切片用的影像，再正常结束或失败"""
 
     def __init__(self):
-        self.script = [("predicting", 0, 0), ("saving", 87, 1270)]
         self.error = None
         self.gate = None
         self.tasks = []
 
     def run(self, task, on_progress):
         self.tasks.append(task)
-        for step in self.script:
-            on_progress(*step)
-        target = Path(task[1], "se", "image_80.png")
+        on_progress("predicting")
+        target = Path(task[1], scan.SCAN_FILE)
         target.parent.mkdir(parents=True)
-        target.write_bytes(b"png of " + task[1].encode())
+        target.write_bytes(gzip.compress(b"scan of " + task[1].encode()))
         if self.gate:
             self.gate.wait(5)
         if self.error:

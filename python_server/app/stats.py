@@ -1,7 +1,5 @@
 """肿瘤的体积和各层的面积：从分割结果数出来，存成 JSON，和切片放在一起"""
 import json
-import os
-import uuid
 from threading import Lock
 
 import numpy as np
@@ -51,10 +49,8 @@ def find_or_measure(root, upload_path):
         if file.is_file():
             return json.loads(file.read_bytes())
         result = measure(*load_result(upload_path, storage.RESULT_FILE), voxel_size(upload_path))
-        unfinished = file.with_name(f"{uuid.uuid4().hex}.part")
         try:
-            unfinished.write_text(json.dumps(result, separators=(",", ":")))
-            os.replace(unfinished, file)  # 写完整了才换成正式的名字
-        except OSError:
-            unfinished.unlink(missing_ok=True)  # 存不下来也能显示，只是下次要重新计算
+            storage.save_whole(file, json.dumps(result, separators=(",", ":")).encode(), storage.SAVE_FAILED)
+        except storage.StorageError:
+            pass  # 存不下来也能显示，只是下次要重新计算
         return result

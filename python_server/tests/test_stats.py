@@ -25,12 +25,12 @@ def test_measure_matches_slices():
     volume, labels = example()
     result = stats.measure(volume, labels, (1, 1, 1))
     assert result["volumes"] == {"edema": 5.4, "tumor": .599, "necrosis": .001}
-    for view, count in storage.SLICE_COUNTS.items():
+    for view, count in {"se": 155, "seFont": 240, "seSide": 240}.items():
         plane = result["planes"][view]
         assert list(plane) == ["brain", "edema", "tumor", "necrosis"] and {len(areas) for areas in plane.values()} == {count}
         # 每层面积加起来等于体积
         assert all(sum(plane[name]) / 10 == pytest.approx(total, abs=1e-6) for name, total in result["volumes"].items())
-    # 序号和切片图片一致：坏死只在轴位第 72、冠状位第 115、矢状位第 55 张
+    # 序号和切片一致：坏死只在轴位第 72、冠状位第 115、矢状位第 55 张
     assert [np.flatnonzero(result["planes"][view]["necrosis"]).tolist() for view in ("se", "seFont", "seSide")] == [[72], [115], [55]]
     brain = np.flatnonzero(result["planes"]["se"]["brain"])
     assert (brain[0], brain[-1]) == (20, 139)
@@ -76,7 +76,7 @@ def test_stats_are_measured_once(client, case, monkeypatch):
 
 def test_stats_without_disk_space(client, case, monkeypatch):
     slices, folder, url = case
-    monkeypatch.setattr(stats.os, "replace", lambda *_: (_ for _ in ()).throw(OSError("full")))
+    monkeypatch.setattr(storage.os, "replace", lambda *_: (_ for _ in ()).throw(OSError("full")))
     assert data(client.get(url))["volumes"]["edema"] == 5.4  # 存不下来也能显示
     assert not list(slices.iterdir())
 

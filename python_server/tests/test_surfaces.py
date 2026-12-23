@@ -5,7 +5,7 @@ import struct
 import numpy as np
 import pytest
 
-from app import db, surfaces
+from app import db, storage, surfaces
 from src.utils import save_array_as_mha
 from tests.conftest import BIG_ID
 from tests.test_api import error, patients
@@ -116,6 +116,6 @@ def test_surfaces_explain_failures(client, case, monkeypatch):
 
     monkeypatch.setattr(surfaces, "load_result", lambda *_: ())
     monkeypatch.setattr(surfaces, "build", lambda: b"glb")
-    monkeypatch.setattr(surfaces.os, "replace", lambda *_: (_ for _ in ()).throw(OSError("full")))
+    monkeypatch.setattr(storage.os, "replace", lambda *_: (_ for _ in ()).throw(OSError("full")))
     assert "没有保存成功" in error(client.get(url))
     assert not list(slices.iterdir())  # 不留下写了一半的文件

@@ -10,12 +10,8 @@ export function uploadFile(files, onProgress) {
     })
 }
 
-// 一张切片的地址，base 是病例的 slices 字段。<img> 不能带请求头，后端对这类地址改看登录 cookie
-export function sliceUrl(base, view, index, original) {
-    return `${base}/${original ? 'original' : 'result'}/${view}/${index}`
-}
-
-export function downloadSlice(url) {
+// 一个病例的影像，url 以病例的 slices 字段开头
+function getFile(url) {
     return request({
         url,
         baseURL: '', // 地址里已经有 /api
@@ -25,9 +21,24 @@ export function downloadSlice(url) {
     })
 }
 
-// 脑和肿瘤的 3D 模型（GLB）。后端在第一次读取时生成
+// 切片用的整个影像和分割结果。以前分割的病例，后端在第一次读取时生成
+export function getScan(base) {
+    return getFile(`${base}/scan`)
+}
+
+// 列表里显示的一层
+export function getThumbnail(base) {
+    return getFile(`${base}/thumbnail`)
+}
+
+// 画立体的脑用的影像，modal 是 Flair、T1、T1c 或 T2。后端在第一次读取时生成
+export function getVolume(base, modal) {
+    return getFile(`${base}/volume/${modal}`)
+}
+
+// 供下载的 3D 模型（GLB）。后端在第一次读取时生成
 export function getSurfaces(base) {
-    return downloadSlice(`${base}/surfaces`)
+    return getFile(`${base}/surfaces`)
 }
 
 // 每个区域的体积和各层的面积。后端在第一次读取时计算

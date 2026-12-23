@@ -50,7 +50,7 @@ def test_nested_outputs_become_separate_labels():
     logits[0, 0, 31:33, 20, 12] = 5  # 肿瘤核心
     logits[0, 2, 32, 20, 12] = 5  # 增强肿瘤
     labels = to_labels(logits)
-    assert labels.shape == (155, 240, 240) and labels.dtype == np.uint8
+    assert labels.shape == (155, 240, 240) and labels.dtype == np.uint8 and labels.flags.c_contiguous
     assert labels[10, 20, 29:35].tolist() == [0, 2, 1, 4, 2, 0]
     assert np.count_nonzero(labels) == 4
 

@@ -86,4 +86,5 @@ def to_labels(logits):
     :return: 3D numpy    155 * 240 * 240。1 坏死和非增强肿瘤，2 水肿，4 增强肿瘤，没有 3
     """
     core, whole, enhancing = (logits[0, ..., PAD_BEFORE:-PAD_AFTER] > 0).cpu().numpy()  # 大于 0 相当于 sigmoid 后大于 0.5
-    return np.select([enhancing, core, whole], [4, 1, 2], 0).astype(np.uint8).transpose(2, 1, 0)
+    labels = np.select([enhancing, core, whole], [4, 1, 2], 0).astype(np.uint8).transpose(2, 1, 0)
+    return np.ascontiguousarray(labels)  # 转置后内存不连续，后面逐张取切片会慢十倍

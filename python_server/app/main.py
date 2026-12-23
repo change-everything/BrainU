@@ -16,7 +16,6 @@ from app.security import read_token
 
 MAX_UPLOAD = 1024 ** 3
 PUBLIC = {"/api/auth/login", "/api/health"}
-SLICES = "/api/tumor/segment/slices/"
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("brainu")
@@ -42,11 +41,8 @@ async def require_login(request: Request, call_next):
     """除了 PUBLIC，/api 下的接口都要登录，新增接口默认受保护"""
     path = request.url.path
     if path.startswith("/api/") and path not in PUBLIC:
-        token = request.headers.get("Authorization", "")
-        # <img> 不能带请求头，读取切片时改看页面保存的 cookie。其他接口不认 cookie，避免跨站伪造请求
-        if not token and request.method == "GET" and path.startswith(SLICES):
-            token = request.cookies.get("UserToken", "")
-        request.state.doctor_id = read_token(token)
+        # 只认请求头，不认 cookie，避免跨站伪造请求
+        request.state.doctor_id = read_token(request.headers.get("Authorization", ""))
         if request.state.doctor_id is None:
             return JSONResponse(fail(AUTH_EXPIRED, "认证已过期"))
     length = request.headers.get("Content-Length", "0")

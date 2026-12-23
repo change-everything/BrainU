@@ -1,8 +1,9 @@
 // 界面预览用的模拟后端，接口路径和返回格式与 python_server 一致。数据都是编造的，重启后还原。
 import express from 'express'
-import { slicePng } from './phantom.js'
+import scan from './scan.js'
 import stats from './stats.js'
 import surfaces from './surfaces.js'
+import volume from './volume.js'
 
 const DAY = 86400000
 const SEGMENT_MS = 8000
@@ -80,20 +81,18 @@ export default function mock(app) {
             res.json(ok('/tmp/demo'))
         })
     })
-    app.get('/api/tumor/segment/slices/:id/demo:seed/:layer/:view/:index', (req, res) => {
-        const { seed, layer, view, index } = req.params
-        res.set('Cache-Control', 'private, max-age=3600').type('png').send(slicePng(view, Number(index), layer === 'result', Number(seed)))
-    })
+    const packed = (res, content) => res.set({ 'Content-Encoding': 'gzip', 'Cache-Control': 'private, max-age=3600' }).type('application/octet-stream').send(content)
+    app.get('/api/tumor/segment/slices/:id/demo:seed/scan', (req, res) => packed(res, scan(Number(req.params.seed)).whole))
+    app.get('/api/tumor/segment/slices/:id/demo:seed/thumbnail', (req, res) => packed(res, scan(Number(req.params.seed)).thumbnail))
     app.get('/api/tumor/segment/slices/:id/demo:seed/stats', (req, res) => res.set('Cache-Control', 'private, max-age=3600').json(ok(stats(Number(req.params.seed)))))
     app.get('/api/tumor/segment/slices/:id/demo:seed/surfaces', wait(1200), (req, res) => res.type('model/gltf-binary').send(surfaces(Number(req.params.seed))))
+    app.get('/api/tumor/segment/slices/:id/demo:seed/volume/:modal', (req, res) => packed(res, volume(Number(req.params.seed))))
     app.get('/api/tumor/segment/downloadTumor', (req, res) => res.type('application/octet-stream').send(Buffer.from('mock mha')))
     // “罗建国”固定失败，用来预览出错时的界面
     let job = null
     const jobView = () => {
         const elapsed = Date.now() - job.startedAt
-        const part = elapsed / SEGMENT_MS
-        const [stage, total, share] = part < 0.15 ? ['loading', 0, 0] : part < 0.5 ? ['predicting', 0, 0] : ['saving', 1270, (part - 0.5) / 0.5]
-        return { ...job, stage, total, done: Math.min(total, Math.floor(total * share)), elapsed }
+        return { ...job, stage: elapsed < SEGMENT_MS * 0.3 ? 'loading' : 'predicting', elapsed }
     }
     app.post('/api/tumor/segment/:patientId', (req, res) => {
         const patient = patients.find(p => p.id === req.params.patientId)

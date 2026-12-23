@@ -29,9 +29,7 @@ class Job:
     upload_path: str
     id: str = field(default_factory=lambda: uuid.uuid4().hex)
     status: str = "running"  # running、done、failed
-    stage: str = "loading"  # loading、predicting、saving
-    done: int = 0
-    total: int = 0
+    stage: str = "loading"  # loading、predicting
     error: str = ""
     started: float = field(default_factory=time.monotonic)
 
@@ -41,7 +39,7 @@ class Job:
 
     def view(self):
         return {"id": self.id, "patientId": str(self.patient_id), "patientName": self.patient_name,
-                "status": self.status, "stage": self.stage, "done": self.done, "total": self.total, "error": self.error,
+                "status": self.status, "stage": self.stage, "error": self.error,
                 "elapsed": int((time.monotonic() - self.started) * 1000)}
 
 
@@ -80,8 +78,8 @@ class Jobs:
 
     def _execute(self, job, task):
         """:return: 失败原因，成功时为空字符串"""
-        def on_progress(stage, done, total):
-            job.stage, job.done, job.total = stage, done, total
+        def on_progress(stage):
+            job.stage = stage
 
         try:
             self.worker.run(task, on_progress)

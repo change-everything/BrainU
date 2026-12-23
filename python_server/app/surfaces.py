@@ -1,8 +1,6 @@
 """3D 模型：从 Flair 影像和分割结果提取脑和肿瘤的表面，存成 GLB，和切片放在一起"""
 import json
-import os
 import struct
-import uuid
 from threading import Lock
 
 import numpy as np
@@ -153,11 +151,5 @@ def find_or_build(root, upload_path):
     with _building:  # 生成时约占几百 MB 内存，一次只生成一个
         if not file.is_file():
             content = build(*load_result(upload_path, storage.RESULT_FILE))
-            unfinished = file.with_name(f"{uuid.uuid4().hex}.part")
-            try:
-                unfinished.write_bytes(content)
-                os.replace(unfinished, file)  # 写完整了才换成正式的名字
-            except OSError as error:
-                unfinished.unlink(missing_ok=True)
-                raise storage.StorageError("3D 模型没有保存成功，请检查服务器影像目录的权限和剩余空间") from error
+            storage.save_whole(file, content, "3D 模型没有保存成功，请检查服务器影像目录的权限和剩余空间")
     return file

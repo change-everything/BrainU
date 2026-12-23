@@ -13,7 +13,7 @@ import { allRegions, formatVolume, useStats } from '@/util/caseStats'
 import { confirm, toast } from '@/util/feedback'
 import { formatAge, formatDate, formatElapsed, formatGender, maskIdcard, saveBlob } from '@/util/format'
 import { frames, PLANES } from '@/util/geometry'
-import { segmentJob, segmentProgress, startSegment } from '@/util/segmentJob'
+import { segmentJob, startSegment, STAGES } from '@/util/segmentJob'
 import { wheelSteps } from '@/util/wheel'
 
 // 用到 Three.js 的部分，打开时才下载
@@ -50,7 +50,6 @@ const mine = computed(() => segmentJob.patientId === props.patient.id)
 const busy = computed(() => segmentJob.status === 'running')
 const running = computed(() => busy.value && mine.value)
 const failed = computed(() => segmentJob.status === 'failed' && mine.value)
-const progress = computed(() => segmentProgress(segmentJob))
 const now = ref(Date.now())
 const timer = setInterval(() => { now.value = Date.now() }, 1000)
 onBeforeUnmount(() => clearInterval(timer))
@@ -114,7 +113,7 @@ async function remove() {
       <template v-if="patient.slices">
         <div class="film t-dark" @wheel.prevent="wheel">
           <template v-if="position">
-            <SliceImage v-if="view === 'slice'" :base="patient.slices" :index="layer" :frame="frame" :show="show" :alt="`${patient.patientName}的轴位切片，第 ${layer + 1} 层`" ahead />
+            <SliceImage v-if="view === 'slice'" :base="patient.slices" :index="layer" :frame="frame" :show="show" :alt="`${patient.patientName}的轴位切片，第 ${layer + 1} 层`" />
             <BrainView v-else :base="patient.slices" :index="layer" :show="show" />
           </template>
           <div v-else class="slice__message" role="status"><i class="spin"></i>正在读取影像</div>
@@ -128,8 +127,8 @@ async function remove() {
       </template>
 
       <div v-else-if="running" class="wait" role="status">
-        <div class="wait__sp"><LayerSpectrum :progress="progress.layers" label="分割进度" /></div>
-        <h3 class="h1">{{ progress.text }}</h3>
+        <div class="wait__sp"><LayerSpectrum busy label="正在分割" /></div>
+        <h3 class="h1">{{ STAGES[segmentJob.stage] }}</h3>
         <p class="sub">已用 {{ formatElapsed(now - segmentJob.startedAt) }}。可以离开这个页面，完成后会提示。</p>
       </div>
 
