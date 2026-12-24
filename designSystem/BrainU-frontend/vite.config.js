@@ -36,6 +36,7 @@ export default defineConfig(({ mode }) => {
                     codeSplitting: {
                         groups: [
                             { name: 'three', test: /node_modules[\\/]three/ },
+                            { name: 'dicom-parser', test: /node_modules[\\/]dicom-parser/ }, // 选了 DICOM 文件夹才下载
                             { name: 'vendor', test: /node_modules/ }
                         ]
                     }

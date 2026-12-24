@@ -29,9 +29,13 @@ class Job:
     upload_path: str
     id: str = field(default_factory=lambda: uuid.uuid4().hex)
     status: str = "running"  # running、done、failed
-    stage: str = "loading"  # loading、predicting
+    dicom: bool = False  # 要先处理 DICOM，比平时多几个阶段
+    stage: str = ""  # loading、predicting，处理 DICOM 时前面还有 converting、aligning、stripping
     error: str = ""
     started: float = field(default_factory=time.monotonic)
+
+    def __post_init__(self):
+        self.stage = self.stage or ("converting" if self.dicom else "loading")
 
     @property
     def slices(self):
@@ -39,7 +43,7 @@ class Job:
 
     def view(self):
         return {"id": self.id, "patientId": str(self.patient_id), "patientName": self.patient_name,
-                "status": self.status, "stage": self.stage, "error": self.error,
+                "status": self.status, "dicom": self.dicom, "stage": self.stage, "error": self.error,
                 "elapsed": int((time.monotonic() - self.started) * 1000)}
 
 

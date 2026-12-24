@@ -7,6 +7,8 @@ import volume from './volume.js'
 
 const DAY = 86400000
 const SEGMENT_MS = 8000
+const STAGES = [['loading', 0.3], ['predicting', 1]] // 到总时间的几成为止
+const DICOM_STAGES = [['converting', 0.1], ['aligning', 0.4], ['stripping', 0.7], ['loading', 0.8], ['predicting', 1]]
 const doctors = [
     { id: '1', doctorName: '周明远', doctorId: 100001, doctorPhone: '13800000001', doctorEmail: 'zhou@example.com', doctorOffice: '影像科', status: 1 },
     { id: '2', doctorName: '林知夏', doctorId: 100002, doctorPhone: '13800000002', doctorEmail: 'lin@example.com', doctorOffice: '影像科', status: 1 },
@@ -74,12 +76,26 @@ export default function mock(app) {
             (!doctorId || String(d.doctorId) === String(doctorId)) && (!doctorOffice || d.doctorOffice === doctorOffice)), req))
     })
 
-    app.post('/api/tumor/segment/upload', (req, res) => {
+    const upload = dicom => (req, res) => {
         req.resume()
         req.on('end', () => {
-            patients.unshift({ id: String(Date.now()), patientName: '新导入病例', patientAge: 50, patientGender: 1, isHandle: 0, createTime: Date.now(), patientPhone: '', patientIdcard: '' })
+            patients.unshift({ id: String(Date.now()), patientName: '新导入病例', patientAge: 50, patientGender: 1, isHandle: 0, createTime: Date.now(), patientPhone: '', patientIdcard: '', dicom })
             res.json(ok('/tmp/demo'))
         })
+    }
+    app.post('/api/tumor/segment/upload', upload(false))
+    app.post('/api/tumor/segment/dicom', upload(true))
+    // 只看名字，真正的规则在 python_server/app/dicom.py
+    app.post('/api/tumor/segment/dicom/identify', json, (req, res) => {
+        const tests = { Flair: /flair/i, T1: /^(?!.*(\+c|ce|增强|t1c)).*t1/i, T1c: /t1.*(\+c|ce|增强)|t1c/i, T2: /^(?!.*flair).*t2/i }
+        const chosen = {}
+        const others = {}
+        Object.entries(tests).forEach(([modal, test]) => {
+            const [first, ...rest] = req.body.flatMap(({ name }, i) => (test.test(name) ? [i] : []))
+            if (first !== undefined) chosen[modal] = first
+            if (rest.length) others[modal] = rest
+        })
+        res.json(ok({ chosen, others }))
     })
     const packed = (res, content) => res.set({ 'Content-Encoding': 'gzip', 'Cache-Control': 'private, max-age=3600' }).type('application/octet-stream').send(content)
     app.get('/api/tumor/segment/slices/:id/demo:seed/scan', (req, res) => packed(res, scan(Number(req.params.seed)).whole))
@@ -92,12 +108,13 @@ export default function mock(app) {
     let job = null
     const jobView = () => {
         const elapsed = Date.now() - job.startedAt
-        return { ...job, stage: elapsed < SEGMENT_MS * 0.3 ? 'loading' : 'predicting', elapsed }
+        const stages = job.dicom ? DICOM_STAGES : STAGES
+        return { ...job, stage: (stages.find(([, until]) => elapsed < SEGMENT_MS * until) ?? stages.at(-1))[0], elapsed }
     }
     app.post('/api/tumor/segment/:patientId', (req, res) => {
         const patient = patients.find(p => p.id === req.params.patientId)
         if (job && job.status === 'running') return res.json({ code: 50001, msg: `正在分割${job.patientName}的影像，完成后才能开始下一个`, data: null })
-        const mine = job = { id: String(Date.now()), patientId: patient.id, patientName: patient.patientName, status: 'running', error: '', startedAt: Date.now() }
+        const mine = job = { id: String(Date.now()), patientId: patient.id, patientName: patient.patientName, status: 'running', error: '', dicom: Boolean(patient.dicom), startedAt: Date.now() }
         setTimeout(() => {
             if (patient.patientName === '罗建国') return Object.assign(mine, { status: 'failed', error: 'T1c 文件读不出来，可能已损坏' })
             Object.assign(patient, { isHandle: 1, slices: sliceBase(patient.id, patients.indexOf(patient)), handleBy: '100001', updateTime: Date.now() })

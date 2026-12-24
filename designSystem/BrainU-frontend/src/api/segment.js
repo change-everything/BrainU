@@ -1,13 +1,30 @@
 import request from '@/util/request'
 
-export function uploadFile(files, onProgress) {
+function upload(url, files, onProgress) {
     return request({
-        url: 'tumor/segment/upload',
+        url,
         method: 'POST',
         data: files,
         timeout: 0, // 影像文件较大，不限制上传时间
         onUploadProgress: event => onProgress && event.total && onProgress(Math.round(event.loaded / event.total * 100))
     })
+}
+
+export function uploadFile(files, onProgress) {
+    return upload('tumor/segment/upload', files, onProgress)
+}
+
+// 判断每个 DICOM 序列是哪种模态，返回 { chosen: { T1c: 位置 }, others: { T1c: [位置] } }
+export function identifySeries(series) {
+    return request({
+        url: 'tumor/segment/dicom/identify',
+        method: 'POST',
+        data: series
+    })
+}
+
+export function uploadDicom(files, onProgress) {
+    return upload('tumor/segment/dicom', files, onProgress)
 }
 
 // 一个病例的影像，url 以病例的 slices 字段开头
@@ -21,17 +38,12 @@ function getFile(url) {
     })
 }
 
-// 切片用的整个影像和分割结果。以前分割的病例，后端在第一次读取时生成
+// Flair 影像和分割结果。以前分割的病例，后端在第一次读取时生成
 export function getScan(base) {
     return getFile(`${base}/scan`)
 }
 
-// 列表里显示的一层
-export function getThumbnail(base) {
-    return getFile(`${base}/thumbnail`)
-}
-
-// 画立体的脑用的影像，modal 是 Flair、T1、T1c 或 T2。后端在第一次读取时生成
+// 一种序列的影像和 3D 用的区域范围，modal 是 Flair、T1、T1c 或 T2。后端在第一次读取时生成
 export function getVolume(base, modal) {
     return getFile(`${base}/volume/${modal}`)
 }

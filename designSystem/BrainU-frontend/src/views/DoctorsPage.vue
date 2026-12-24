@@ -47,26 +47,25 @@ watch(query, () => {
 </script>
 
 <template>
-  <main class="sheet solo doc">
-    <header class="bar">
-      <div class="who"><h1 class="h1">医生</h1><span class="sub">共 {{ total }} 人</span></div>
-      <AppInput v-model="query.text" class="w200" type="search" icon="search" placeholder="姓名或完整工号" aria-label="按姓名或工号查找" />
-      <AppSelect v-model="query.office" class="w140" placeholder="全部科室" clearable :options="offices" />
+  <main class="page">
+    <header class="page__head">
+      <h1 class="t1">医生</h1>
+      <AppInput v-model="query.text" class="search" type="search" icon="search" placeholder="姓名或工号" aria-label="按姓名或工号查找" />
+      <AppSelect v-model="query.office" class="pickone" placeholder="全部科室" clearable :options="offices" />
     </header>
-    <div v-if="error" class="empty fill"><b>医生名单没有读取出来</b>{{ error }}<AppButton size="s" @click="load">重新读取</AppButton></div>
-    <div v-else-if="loading && !rows.length" class="empty fill" role="status"><i class="spin"></i>正在读取</div>
-    <div v-else-if="!rows.length" class="empty fill"><b>没有符合条件的医生</b>换个姓名、工号或科室</div>
-    <div v-else class="tb" role="table" aria-label="医生名单" :aria-busy="loading">
-      <div class="tr th" role="row"><span v-for="title in ['姓名', '工号', '科室', '电话', '邮箱', '状态']" :key="title" role="columnheader">{{ title }}</span></div>
-      <div v-for="doctor in rows" :key="doctor.id" class="tr" role="row">
-        <span class="nm" role="cell"><i class="ava" aria-hidden="true">{{ doctor.doctorName[0] }}</i><b>{{ doctor.doctorName }}</b></span>
-        <span role="cell">{{ doctor.doctorId }}</span>
-        <span role="cell">{{ doctor.doctorOffice || '未填' }}</span>
-        <span role="cell">{{ doctor.doctorPhone || '未填' }}</span>
-        <span role="cell" class="truncate">{{ doctor.doctorEmail || '未填' }}</span>
-        <span role="cell"><span class="tag"><i class="dot" :style="{ '--c': doctor.status === 1 ? 'var(--ok)' : 'var(--tick)' }"></i>{{ doctor.status === 1 ? '在岗' : '休息' }}</span></span>
-      </div>
-    </div>
-    <AppPager v-model:page="page" class="pb-6" :total="total" :page-size="PAGE_SIZE" @update:page="load" />
+    <div v-if="error" class="empty" role="alert">{{ error }}<AppButton @click="load">重试</AppButton></div>
+    <table v-else-if="rows.length" class="tbl" :aria-busy="loading">
+      <thead><tr><th>姓名</th><th>工号</th><th>科室</th><th class="mid-col">电话</th><th class="opt-col">邮箱</th><th class="mid-col">状态</th></tr></thead>
+      <tbody>
+        <tr v-for="doctor in rows" :key="doctor.id">
+          <td><b>{{ doctor.doctorName }}</b></td><td>{{ doctor.doctorId }}</td><td>{{ doctor.doctorOffice }}</td>
+          <td class="mid-col">{{ doctor.doctorPhone }}</td><td class="opt-col">{{ doctor.doctorEmail }}</td>
+          <td class="mid-col"><span class="state" :class="{ on: doctor.status === 1 }"><i></i>{{ doctor.status === 1 ? '在岗' : '休息' }}</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <div v-else-if="loading" class="empty" role="status" aria-label="正在读取"><i class="spin"></i></div>
+    <div v-else class="empty">没有符合条件的医生<AppButton @click="Object.assign(query, { text: '', office: null })">清除条件</AppButton></div>
+    <AppPager v-if="!error" v-model:page="page" :total="total" :page-size="PAGE_SIZE" @update:page="load" />
   </main>
 </template>

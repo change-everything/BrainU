@@ -5,3 +5,7 @@ BrainU is licensed under the PolyForm Noncommercial License 1.0.0, see LICENSE.m
 The files in python_server/models/monai-brats are not covered by that license.
 They are the unmodified brats_mri_segmentation weights published by the MONAI
 Consortium under the Apache License 2.0, see the LICENSE file in that folder.
+
+The files in python_server/models/sri24 are not covered by that license either.
+They are the unmodified SRI24 atlas under the Creative Commons
+Attribution-ShareAlike 3.0 Unported License, see the LICENSE file in that folder.

@@ -28,8 +28,8 @@ function answer(value) {
     <AlertDialogPortal>
       <AlertDialogOverlay class="scrim">
         <AlertDialogContent class="dlg confirm">
-          <header><AlertDialogTitle class="h2">{{ shown.title }}</AlertDialogTitle></header>
-          <AlertDialogDescription class="sub">{{ shown.text }}</AlertDialogDescription>
+          <header><AlertDialogTitle class="t2">{{ shown.title }}</AlertDialogTitle></header>
+          <AlertDialogDescription class="quiet">{{ shown.text }}</AlertDialogDescription>
           <footer>
             <AlertDialogCancel as-child><AppButton>取消</AppButton></AlertDialogCancel>
             <AppButton :kind="shown.danger ? 'primary danger' : 'primary'" @click="answer(true)">{{ shown.action }}</AppButton>

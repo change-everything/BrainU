@@ -1,28 +1,30 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { getToken } from '@/util/auth'
 
+// 旧版的地址：/cases?tab=done&id=病例号
+const oldCase = ({ query }) => (query.tab === 'done' && query.id ? `/cases/${query.id}` : true)
+
 const router = createRouter({
     history: createWebHistory(),
     routes: [
         { path: '/login', component: () => import('@/views/LoginPage.vue'), meta: { title: '登录' } },
+        { path: '/cases/:id', component: () => import('@/views/viewer/ViewerPage.vue'), props: true, meta: { title: '阅片', requiresAuth: true } },
         {
             path: '/',
             component: () => import('@/views/AppShell.vue'),
             redirect: '/cases',
             meta: { requiresAuth: true },
             children: [
-                { path: '/cases', component: () => import('@/views/cases/CasesPage.vue'), meta: { title: '病例' } },
+                { path: '/cases', component: () => import('@/views/cases/CasesPage.vue'), beforeEnter: oldCase, meta: { title: '病例' } },
                 { path: '/import', component: () => import('@/views/ImportPage.vue'), meta: { title: '导入影像' } },
-                { path: '/doctors', component: () => import('@/views/DoctorsPage.vue'), meta: { title: '医生' } },
-                { path: '/guide', component: () => import('@/views/GuidePage.vue'), meta: { title: '使用说明' } }
+                { path: '/doctors', component: () => import('@/views/DoctorsPage.vue'), meta: { title: '医生' } }
             ]
         },
         // 旧地址
-        { path: '/newPatients', redirect: '/cases' },
-        { path: '/workSpace', redirect: { path: '/cases', query: { tab: 'done' } } },
+        { path: '/newPatients', redirect: { path: '/cases', query: { tab: 'pending' } } },
+        { path: '/workSpace', redirect: '/cases' },
         { path: '/segment', redirect: '/import' },
         { path: '/doctorManage', redirect: '/doctors' },
-        { path: '/getStart', redirect: '/guide' },
         { path: '/:rest(.*)*', redirect: '/cases' }
     ]
 })

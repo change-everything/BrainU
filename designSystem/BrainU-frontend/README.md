@@ -20,7 +20,7 @@ npm run serve
 npm run mock
 ```
 
-打开 http://localhost:28088 ，工号 `100001`，密码随意（`000000` 除外，用来预览登录失败）。病例、影像和分割过程都是模拟的，“罗建国”固定分割失败，用来预览出错时的界面。
+打开 http://localhost:28088 ，工号 `100001`，密码随意（`000000` 除外，用来预览登录失败）。病例、影像和分割过程都是模拟的，“罗建国”固定分割失败，用来预览出错时的界面。导入页可以选真实的 DICOM 文件夹，文件只在本机读取，模拟后端不保存。
 
 ## 检查和构建
 
@@ -38,12 +38,14 @@ npm run build
 
 | 位置 | 内容 |
 | --- | --- |
-| `src/views` | 页面。`cases` 是病例页，`viewer` 是全屏阅片 |
+| `src/views` | 页面。`cases` 是病例页，`viewer` 是阅片页 |
 | `src/components/ui` | 按钮、输入框、下拉、弹窗等基础控件，键盘操作和读屏由 Reka UI 处理 |
-| `src/components/LayerSpectrum.vue` | 层谱：每根竖线是一层扫描，彩色部分的高度是这一层的肿瘤面积 |
-| `src/util/slices.js` | 读取整个影像，切出三个方向的每一层，并描出肿瘤的轮廓 |
+| `src/util/dicom.js` | 在浏览器里读 DICOM 文件头，按序列分组，画出中间一层。哪个序列是哪种模态由后端判断 |
+| `src/util/scan.js` | 读取整个影像，切出三个方向的每一层，按灰度分布算出合适的窗宽和窗位 |
+| `src/util/paint.js`、`contour.js` | 描出肿瘤的轮廓，和影像画在一起 |
+| `src/util/regions.js` | 三个肿瘤区域的名称和颜色 |
 | `src/scene` | 3D。`volume.js` 用影像的灰度直接画出脑，`engraving.bin` 是登录页用的脑模型 |
-| `src/styles` | `app.css` 是颜色、圆角和阴影，深色在同一个文件里；另外两个是控件和页面样式 |
+| `src/styles` | `app.css` 是颜色、圆角和阴影，深色在同一个文件里；`ui.css` 是控件，`pages.css` 是页面，`viewer.css` 是阅片页 |
 | `mock` | 模拟数据，只在 `npm run mock` 时使用 |
 
-设计稿在仓库的 `docs/ui-design`。
+设计稿在仓库的 `docs/ui-design-v2`，用浏览器打开里面的 `index.html`。

@@ -1,59 +1,46 @@
 @import "tailwindcss";
-@import "./components.css" layer(components);
+@import "./ui.css" layer(components);
 @import "./pages.css" layer(components);
+@import "./viewer.css" layer(components);
 
-/* ---------- 规范：全部界面只用下面这些值 ---------- */
+/* ---------- 规范：全部界面只用下面这些值。字号只有 14、16、20、28 四种 ---------- */
 @theme inline {
     --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
-    --breakpoint-*: initial;
-    --breakpoint-tablet: 721px;
-    --breakpoint-desktop: 1181px;
-    --color-*: initial;
-    --color-canvas: var(--canvas);
-    --color-sheet: var(--sheet);
-    --color-fill: var(--fill);
-    --color-line: var(--line);
-    --color-ink: var(--ink);
-    --color-ink-2: var(--ink-2);
-    --color-ink-3: var(--ink-3);
-    --color-brand: var(--blue);
-    --color-danger: var(--danger);
 }
 
 @layer base {
     .t-light {
-        --canvas: #eef0f3; --sheet: #fff; --raise: #fff; --fill: #f1f3f6; --fill-2: #e6e9ee; --on-canvas: #e3e6eb; --line: #e6e8ec;
-        --ink: #14171e; --ink-2: #565d6b; --ink-3: #6c7382;
-        --blue: #2759e6; --blue-2: #1c46c2; --blue-ink: #2150d8; --wash: #eaf0fe;
-        --danger: #c4302a; --danger-wash: #fdeeed; --danger-fill: #c4302a; --warn-ink: #7a4e00; --warn-wash: #fff4dc; --ok: #1b8a5a;
-        --tick: #c9ced8; --scrim: rgba(16, 20, 30, .38);
-        --shadow-1: 0 1px 2px rgba(18, 24, 40, .06), 0 2px 8px rgba(18, 24, 40, .05);
-        --shadow-3: 0 2px 6px rgba(18, 24, 40, .08), 0 18px 48px -8px rgba(18, 24, 40, .24);
+        --page: #fff; --sheet: #fff; --raise: #fff; --hover: #f5f7fa; --fill: #eef0f4; --fill-2: #e2e5eb; --line: #e4e7ec; --edge: #c3c9d3;
+        --ink: #15181d; --ink-2: #5b6270;
+        --blue: #2759e6; --blue-2: #1c46c2; --blue-ink: #2150d8;
+        --red: #c4302a; --red-wash: #fdeeed; --green: #1b8a5a;
+        --r-tumor: #e23a30; --r-necrosis: #7b57e8; --r-edema: #0b96a8;
+        --scrim: rgba(16, 20, 30, .4);
+        --shadow: 0 0 0 1px rgba(18, 24, 40, .06), 0 12px 32px -6px rgba(18, 24, 40, .22);
         color-scheme: light;
     }
 
     .t-dark {
-        --canvas: #0b0c0f; --sheet: #15171c; --raise: #2b2f38; --fill: #20232a; --fill-2: #2a2e37; --on-canvas: #1b1e24; --line: #262a32;
-        --ink: #eceef2; --ink-2: #a4abb8; --ink-3: #858c9a;
-        --blue: #3f6df2; --blue-2: #5a83f7; --blue-ink: #8aa9ff; --wash: #1d2744;
-        --danger: #ff7a70; --danger-wash: #38201f; --danger-fill: #c93f37; --warn-ink: #f3cd84; --warn-wash: #33290f; --ok: #4cc48e;
-        --tick: #444a57; --scrim: rgba(0, 0, 0, .6);
-        --shadow-1: 0 1px 2px rgba(0, 0, 0, .4);
-        --shadow-3: 0 0 0 1px #2c313b, 0 20px 50px -8px rgba(0, 0, 0, .7);
+        --page: #111; --sheet: #1c1c1c; --raise: #4b4b4b; --hover: #232323; --fill: #2a2a2a; --fill-2: #383838; --line: #333; --edge: #555;
+        --ink: #f2f2f2; --ink-2: #a6a6a6;
+        --blue: #3f6df2; --blue-2: #5a83f7; --blue-ink: #8aa9ff;
+        --red: #ff7a70; --red-wash: #3a2120; --green: #4cc48e;
+        --r-tumor: #ff4d42; --r-necrosis: #9a74ff; --r-edema: #1fb0c2;
+        --scrim: rgba(0, 0, 0, .6);
+        --shadow: 0 0 0 1px #3a3a3a, 0 16px 40px -6px rgba(0, 0, 0, .8);
         color-scheme: dark;
     }
 
-    /* 肿瘤区域的颜色，只用在影像、3D 模型和层谱上 */
-    :root { --ede: #2fbfa8; --core: #f2b134; --nec: #f0553c; }
+    :root { --figures: "DIN Alternate", "Bahnschrift", "Helvetica Neue", sans-serif; }
 
     html, body, #app { height: 100%; }
 
     body {
         overflow: hidden;
-        background: var(--canvas);
+        background: var(--page);
         color: var(--ink);
-        font-size: 14px;
-        line-height: 1.55;
+        font-size: 16px;
+        line-height: 1.5;
         font-variant-numeric: tabular-nums;
         -webkit-font-smoothing: antialiased;
     }

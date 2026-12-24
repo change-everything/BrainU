@@ -31,9 +31,9 @@ async function submit() {
   if (busy.value) return
   clear()
   const username = form.username.trim()
-  if (!username) return reject('username', '请输入医生工号')
+  if (!username) return reject('username', '请填写工号')
   if (!/^\d+$/.test(username)) return reject('username', '工号只包含数字')
-  if (!form.password) return reject('password', '请输入密码')
+  if (!form.password) return reject('password', '请填写密码')
   busy.value = true
   try {
     const user = await login({ username, password: form.password })
@@ -93,28 +93,27 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="login" @pointermove="look">
-    <div ref="art" class="login__art" role="img" aria-label="由扫描层组成的大脑，蓝色部分是肿瘤"></div>
-    <div class="login__brand"><BrandMark />BrainU</div>
-    <main class="login__main">
-      <h1>脑肿瘤<br>分割平台</h1>
+    <div ref="art" class="login__art" role="img" aria-label="大脑，蓝色部分是肿瘤"></div>
+    <div class="brand"><BrandMark />BrainU</div>
+    <main>
+      <h1>脑肿瘤分割平台</h1>
       <form novalidate @submit.prevent="submit">
-        <div class="pair" :class="{ bad: error }">
-          <label :class="{ bad: wrong === 'username' }">
-            <span>工号</span>
-            <input ref="usernameInput" v-model="form.username" name="username" inputmode="numeric" autocomplete="username" :aria-invalid="wrong === 'username'" @input="clear">
-          </label>
-          <label :class="{ bad: wrong === 'password' }">
-            <span>密码</span>
-            <input ref="passwordInput" v-model="form.password" name="password" :type="visible ? 'text' : 'password'" autocomplete="current-password"
-              :aria-invalid="wrong === 'password'" @input="clear">
-            <button type="button" :aria-label="visible ? '隐藏密码' : '显示密码'" :aria-pressed="visible" @click="visible = !visible"><AppIcon :name="visible ? 'eye' : 'eyeoff'" /></button>
-          </label>
+        <div class="field">
+          <label class="lab" for="username">工号</label>
+          <div class="inp" :class="{ bad: wrong === 'username' }"><input id="username" ref="usernameInput" v-model="form.username" name="username" inputmode="numeric" autocomplete="username" :aria-invalid="wrong === 'username'" @input="clear"></div>
+          <p v-if="wrong === 'username'" class="err" role="alert">{{ error }}</p>
         </div>
-        <p class="login__err" role="alert">{{ error }}</p>
-        <AppButton type="submit" kind="primary" :busy="busy">{{ busy ? '正在登录' : '登录' }}</AppButton>
+        <div class="field">
+          <label class="lab" for="password">密码</label>
+          <div class="inp" :class="{ bad: wrong === 'password' }">
+            <input id="password" ref="passwordInput" v-model="form.password" name="password" :type="visible ? 'text' : 'password'" autocomplete="current-password" :aria-invalid="wrong === 'password'" @input="clear">
+            <button type="button" :aria-label="visible ? '隐藏密码' : '显示密码'" :aria-pressed="visible" @click="visible = !visible"><AppIcon :name="visible ? 'eye' : 'eyeoff'" /></button>
+          </div>
+          <p v-if="error && wrong !== 'username'" class="err" role="alert">{{ error }}</p>
+        </div>
+        <AppButton type="submit" kind="primary" :busy="busy">登录</AppButton>
       </form>
     </main>
-    <p class="login__fine small">用于教学和科研，未经医疗器械认证，不能作为诊断依据。</p>
-    <p class="login__cap small">一条线是一层扫描，蓝色是分割出的肿瘤</p>
+    <p class="login__fine">仅供教学和科研</p>
   </div>
 </template>

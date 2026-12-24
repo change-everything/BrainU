@@ -1,90 +1,58 @@
+<script>
+import { reactive } from 'vue'
+
+// 看完一个病例回到列表时，还停在原来那一页和原来的条件
+const query = reactive({ patientName: '', handleBy: null })
+const place = reactive({ tab: '', page: 1 })
+</script>
+
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import AccountMenu from '@/components/AccountMenu.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppPager from '@/components/ui/AppPager.vue'
 import AppSegment from '@/components/ui/AppSegment.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
-import LayerSpectrum from '@/components/LayerSpectrum.vue'
-import CasePanel from './CasePanel.vue'
 import CaseRow from './CaseRow.vue'
 import PatientEditor from './PatientEditor.vue'
-import { listPatientIsHeadle, listPatientNotHeadle } from '@/api/patient'
+import PendingRow from './PendingRow.vue'
+import { deletePatient, listPatientIsHeadle, listPatientNotHeadle } from '@/api/patient'
+import { remember } from '@/util/cases'
 import { doctors } from '@/util/doctors'
-import { toast } from '@/util/feedback'
+import { confirm, toast } from '@/util/feedback'
 import { segmentJob } from '@/util/segmentJob'
 
-const LISTS = { pending: listPatientNotHeadle, done: listPatientIsHeadle }
+const LISTS = { done: listPatientIsHeadle, pending: listPatientNotHeadle }
 const PAGE_SIZE = 10
-const narrow = window.matchMedia('(max-width: 720px)')
-const phone = ref(narrow.matches)
-const fit = () => { phone.value = narrow.matches }
-narrow.addEventListener('change', fit)
-onBeforeUnmount(() => narrow.removeEventListener('change', fit))
-
 const route = useRoute()
 const router = useRouter()
-// 当前的标签和病例都写在地址里，刷新、后退和从通知进来时都能对上
-const tab = computed(() => (route.query.tab === 'done' ? 'done' : 'pending'))
-const caseId = computed(() => (route.query.id ? String(route.query.id) : ''))
+const tab = computed(() => (route.query.tab === 'pending' ? 'pending' : 'done'))
 
 const rows = ref([])
 const total = ref(0)
-const page = ref(1)
-const loading = ref(false)
+const loading = ref(true)
 const error = ref('')
-const counts = reactive({ pending: '', done: '' })
-const query = reactive({ patientName: '', handleBy: null })
-const filtered = computed(() => Boolean(query.patientName.trim() || query.handleBy))
+const counts = reactive({ done: '', pending: '' })
 const editing = ref(false)
-const kept = ref(null) // 翻页或查找后，正在看的病例不在列表里时仍然保留
-
-const selected = computed(() => {
-  // 手机上没点开病例时只看得到列表，留着上一个病例，返回时滑出的才是刚才那一页
-  if (!caseId.value) return phone.value ? kept.value : rows.value[0] || null
-  return rows.value.find(row => row.id === caseId.value) || (kept.value?.id === caseId.value ? kept.value : null)
-})
-watch(selected, value => { if (value) kept.value = value })
-
+const edited = ref(null)
+const filtered = computed(() => Boolean(query.patientName.trim() || (tab.value === 'done' && query.handleBy)))
 const doctorOptions = computed(() => doctors.value.map(doctor => ({ value: String(doctor.doctorId), label: doctor.doctorName })))
-const emptyTitle = computed(() => {
-  if (query.patientName.trim()) return `没有叫“${query.patientName.trim()}”的病例`
-  if (query.handleBy) return `${doctorOptions.value.find(option => option.value === query.handleBy)?.label || '这位医生'}还没有分割过病例`
-  return tab.value === 'done' ? '还没有分割过的病例' : '没有等待分割的病例'
-})
-
-const fetchPage = number => LISTS[tab.value](number, PAGE_SIZE, { patientName: query.patientName.trim(), handleBy: tab.value === 'done' ? query.handleBy || '' : '' })
 
 let version = 0
-// find 是一定要找到的病例，不在当前页时逐页去找
-async function load({ find = '' } = {}) {
+async function load() {
   const mine = ++version
   loading.value = true
   error.value = ''
   try {
-    const has = result => result.records.some(row => row.id === find)
-    let number = page.value
-    let result = await fetchPage(number)
-    if (find && !has(result)) {
-      for (let next = 1; next <= Math.ceil(result.total / PAGE_SIZE); next++) {
-        if (next === number || mine !== version) continue
-        const other = await fetchPage(next)
-        if (!has(other)) continue
-        ;[number, result] = [next, other]
-        break
-      }
-    }
+    const params = { patientName: query.patientName.trim(), handleBy: tab.value === 'done' ? query.handleBy || '' : '' }
+    const result = await LISTS[tab.value](place.page, PAGE_SIZE, params)
     if (mine !== version) return
     rows.value = result.records
     total.value = result.total
-    page.value = number > Math.ceil(result.total / PAGE_SIZE) ? 1 : number // 删掉最后一页仅有的一条后，后端返回第一页
+    if (tab.value === 'done') remember(result.records)
     if (!filtered.value) counts[tab.value] = result.total
-    if (find && !has(result) && kept.value?.id !== find) {
-      toast('没有找到这个病例，可能已经分割或删除', true)
-      router.replace({ query: { tab: tab.value } })
-    }
+    if (place.page > Math.ceil(result.total / PAGE_SIZE)) place.page = 1 // 删掉最后一页仅有的一条后，后端返回第一页
   } catch (reason) {
     if (mine !== version) return
     rows.value = []
@@ -94,124 +62,87 @@ async function load({ find = '' } = {}) {
     if (mine === version) loading.value = false
   }
 }
-
 function loadCounts() {
   Object.entries(LISTS).forEach(([key, list]) => {
     list(1, 1, {}).then(result => { counts[key] = result.total }).catch(() => {})
   })
 }
+function changePage(page) {
+  place.page = page
+  load()
+}
 
 let typing = 0
-let quiet = false // 程序清空条件时，不再触发查找
-function clearQuery() {
-  if (!filtered.value) return
-  quiet = true
-  Object.assign(query, { patientName: '', handleBy: null })
-}
 watch(query, () => {
   clearTimeout(typing)
-  if (quiet) {
-    quiet = false
-    return
-  }
-  typing = setTimeout(() => {
-    page.value = 1
-    load()
-  }, 250)
+  typing = setTimeout(() => changePage(1), 250)
 })
+const clearQuery = () => Object.assign(query, { patientName: '', handleBy: null })
 
-function changePage(number) {
-  page.value = number
+function enter() {
+  if (place.tab !== tab.value) Object.assign(place, { tab: tab.value, page: 1 })
   load()
 }
-function resetQuery() {
-  clearQuery()
-  page.value = 1
-  load()
-}
-
-watch([tab, caseId], ([nextTab, id], [lastTab]) => {
+watch(tab, () => {
   if (route.path !== '/cases') return
-  if (nextTab !== lastTab) {
-    rows.value = []
-    clearQuery()
-    page.value = 1
-    load({ find: id })
-  } else if (id && !selected.value) {
-    clearQuery()
-    load({ find: id })
-  }
+  rows.value = []
+  total.value = 0
+  enter()
 })
-
-let pushed = false
-function pick(row) {
-  const target = { query: { tab: tab.value, id: row.id } }
-  // 手机上详情盖住列表，后退应当回到列表
-  if (phone.value && !caseId.value) {
-    pushed = true
-    router.push(target)
-  } else {
-    router.replace(target)
-  }
-}
-function back() {
-  if (pushed) router.back()
-  else router.replace({ query: { tab: tab.value } })
-  pushed = false
-}
-function removed() {
-  kept.value = null
-  pushed = false
-  router.replace({ query: { tab: tab.value } })
+watch(() => segmentJob.finished, () => {
   load()
   loadCounts()
-}
-
-watch(() => segmentJob.finished, () => {
-  // 分割完成的病例会移到“已分割”，正停在它上面时跟过去看结果
-  if (tab.value === 'pending' && (caseId.value || !phone.value) && selected.value?.id === segmentJob.patientId) router.replace({ query: { tab: 'done', id: segmentJob.patientId } })
-  else load()
-  loadCounts()
 })
-
 onMounted(() => {
-  load({ find: caseId.value })
+  enter()
   loadCounts()
 })
+
+function edit(patient) {
+  edited.value = patient
+  editing.value = true
+}
+async function remove({ id, patientName }) {
+  if (!await confirm({ title: '删除病例？', text: `删除${patientName}的病例后不能恢复。`, action: '删除', danger: true })) return
+  try {
+    await deletePatient(id)
+    toast('已删除')
+    load()
+    loadCounts()
+  } catch (reason) {
+    toast('没有删除：' + reason.message, true)
+  }
+}
 </script>
 
 <template>
-  <div class="cases" :class="{ open: caseId }">
-    <section class="list on-canvas" aria-label="病例列表">
-      <header>
-        <h1 class="h1">病例</h1>
-        <AppButton size="s" kind="ghost" icon="plus" @click="router.push('/import')">导入</AppButton>
-        <span class="only-phone"><AccountMenu side="bottom" align="end" /></span>
-      </header>
-      <AppSegment :model-value="tab" label="病例状态" :options="[{ value: 'pending', label: '待分割', count: counts.pending }, { value: 'done', label: '已分割', count: counts.done }]"
-        @update:model-value="router.replace({ query: { tab: $event } })" />
-      <div class="filt" role="search">
-        <AppInput v-model="query.patientName" type="search" icon="search" placeholder="按姓名查找" aria-label="按姓名查找" />
-        <AppSelect v-if="tab === 'done'" v-model="query.handleBy" placeholder="全部医生" clearable :options="doctorOptions" />
-      </div>
-      <div class="rows" :aria-busy="loading">
-        <CaseRow v-for="row in rows" :key="row.id" :patient="row" :aria-current="selected?.id === row.id ? 'true' : null" @click="pick(row)" />
-        <div v-if="error" class="empty"><b>病例没有读取出来</b>{{ error }}<AppButton size="s" @click="load()">重新读取</AppButton></div>
-        <div v-else-if="loading && !rows.length" class="empty" role="status"><i class="spin"></i>正在读取</div>
-        <div v-else-if="!rows.length" class="empty">
-          <b>{{ emptyTitle }}</b>
-          <template v-if="filtered">换个条件，或清除条件看全部<AppButton size="s" @click="resetQuery">清除条件</AppButton></template>
-          <template v-else-if="tab === 'pending'">导入影像后会出现在这里<AppButton size="s" @click="router.push('/import')">导入影像</AppButton></template>
-          <template v-else>在“待分割”里选一个病例开始</template>
-        </div>
-      </div>
-      <AppPager :page="page" :total="total" :page-size="PAGE_SIZE" @update:page="changePage" />
-    </section>
+  <main class="page">
+    <header class="page__head">
+      <h1 class="t1">病例</h1>
+      <AppInput v-model="query.patientName" class="search" type="search" icon="search" placeholder="姓名" aria-label="按姓名查找" />
+      <AppSelect v-if="tab === 'done'" v-model="query.handleBy" class="pickone" placeholder="全部医生" clearable :options="doctorOptions" />
+      <AppButton kind="primary" icon="upload" @click="router.push('/import')">导入影像</AppButton>
+    </header>
+    <div class="tabs-row">
+      <AppSegment class="tabs" :model-value="tab" label="病例状态" :options="[{ value: 'done', label: '已分割', count: counts.done }, { value: 'pending', label: '待分割', count: counts.pending }]"
+        @update:model-value="router.replace({ query: $event === 'pending' ? { tab: 'pending' } : {} })" />
+    </div>
 
-    <main class="sheet">
-      <CasePanel v-if="selected" :key="selected.id + (selected.slices || '')" :patient="selected" @back="back" @edit="editing = true" @deleted="removed" />
-      <div v-else class="empty fill"><div class="sp"><LayerSpectrum :progress="0" /></div><b>没有选中病例</b><template v-if="rows.length">在左边选一个病例查看影像</template></div>
-    </main>
-    <PatientEditor v-if="selected" v-model:open="editing" :patient="selected" @saved="load({ find: selected.id })" />
-  </div>
+    <div v-if="error" class="empty" role="alert">{{ error }}<AppButton @click="load">重试</AppButton></div>
+    <table v-else-if="rows.length && tab === 'done'" class="tbl done" :aria-busy="loading">
+      <thead><tr><th>患者</th><th class="mid-col">性别</th><th>年龄</th><th class="n">强化肿瘤 (ml)</th><th class="n mid-col">整个病灶 (ml)</th><th class="opt-col">分割日期</th><th class="mid-col">医生</th><th class="end"></th></tr></thead>
+      <tbody><CaseRow v-for="row in rows" :key="row.id" :patient="row" @edit="edit(row)" @remove="remove(row)" /></tbody>
+    </table>
+    <table v-else-if="rows.length" class="tbl pending" :aria-busy="loading">
+      <thead><tr><th>患者</th><th class="mid-col">性别</th><th class="mid-col">年龄</th><th class="opt-col">导入日期</th><th></th><th class="end"></th></tr></thead>
+      <tbody><PendingRow v-for="row in rows" :key="row.id" :patient="row" @edit="edit(row)" /></tbody>
+    </table>
+    <div v-else-if="loading" class="empty" role="status" aria-label="正在读取"><i class="spin"></i></div>
+    <div v-else class="empty">
+      <template v-if="filtered">没有符合条件的病例<AppButton @click="clearQuery">清除条件</AppButton></template>
+      <template v-else>{{ tab === 'done' ? '还没有分割过的病例' : '没有待分割的病例' }}</template>
+    </div>
+    <AppPager v-if="!error" :page="place.page" :total="total" :page-size="PAGE_SIZE" @update:page="changePage" />
+    <PatientEditor v-if="edited" v-model:open="editing" :patient="edited" @saved="load" />
+  </main>
 </template>

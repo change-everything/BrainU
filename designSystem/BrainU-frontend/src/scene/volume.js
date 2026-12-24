@@ -2,36 +2,7 @@
 import {
     BackSide, BoxGeometry, Color, CustomBlending, Data3DTexture, GLSL3, LinearFilter, Mesh, OneFactor, OneMinusSrcAlphaFactor, RedFormat, ShaderMaterial, Vector3
 } from 'three'
-import { getVolume } from '@/api/segment'
 import { DEPTH, SIZE } from '@/util/geometry'
-
-const HEADER = 12 // 字节
-
-let latest = { base: '', requests: {} }
-
-// 只保留最近一个病例，病例页和全屏阅片可以共用
-export function loadVolume(base, modal) {
-    if (latest.base !== base) latest = { base, requests: {} }
-    const { requests } = latest
-    if (!requests[modal]) {
-        requests[modal] = getVolume(base, modal).then(async file => parse(await file.arrayBuffer()))
-        requests[modal].catch(() => { delete requests[modal] })
-    }
-    return requests[modal]
-}
-
-// 格式见 python_server/app/volume.py
-function parse(buffer) {
-    const [x, y, z, left, front, bottom] = new Int16Array(buffer, 0, HEADER / 2)
-    const count = x * y * z
-    if (buffer.byteLength !== HEADER + 5 * count) throw new Error('3D 影像不完整')
-    return {
-        size: [x, y, z],
-        origin: [left, front, bottom],
-        image: new Uint8Array(buffer, HEADER, count),
-        fields: new Uint8Array(buffer, HEADER + count, 4 * count)
-    }
-}
 
 function texture(data, size, format) {
     const result = new Data3DTexture(data, ...size)
@@ -89,9 +60,12 @@ const FRAGMENT = `precision highp sampler3D;
         return .3 + .85 * max(dot(n, lamp), 0.);
     }
 
+    vec3 stain(vec3 base, vec3 hue, float amount, float lift) { return base * (1. - amount + amount * (1. - lift) * hue) + amount * lift * hue; }
     vec3 tint(vec3 base, vec3 regions) {
-        vec3 w = smoothstep(.38, .62, regions) * show * .75;
-        return mix(mix(mix(base, edema, w.z), tumor, w.y), necrosis, w.x);
+        vec3 w = smoothstep(.38, .62, regions) * show;
+        base = stain(base, edema, w.z * .38, .5);
+        base = stain(base, tumor, w.y * .8, .2);
+        return stain(base, necrosis, w.x * .76, .42);
     }
 
     void main() {
@@ -135,7 +109,7 @@ const FRAGMENT = `precision highp sampler3D;
                 if (left[k] == 0. || now[k] >= .5 || then[k] < .5) continue;
                 p = o + d * mix(t, next, (.5 - now[k]) / (then[k] - now[k]));
                 vec3 n = facing(p, k);
-                vec4 c = k == 2 ? vec4(edema, .4) : k == 1 ? vec4(tumor, .6) : vec4(necrosis, 1.);
+                vec4 c = k == 2 ? vec4(edema, .2) : k == 1 ? vec4(tumor, .86) : vec4(necrosis, 1.);
                 float own = smoothstep(.2, .5, read(p - n)[k]); // 表面以下紧接着就是更里面的区域时，不画这一层
                 if (own < .5) continue;
                 left[k] = 0.;
@@ -150,16 +124,16 @@ const FRAGMENT = `precision highp sampler3D;
         color = sum;
     }`
 
-const COLORS = { edema: '#2fbfa8', tumor: '#f2b134', necrosis: '#f0553c' }
+const COLORS = { edema: '#1fb0c2', tumor: '#ff4d42', necrosis: '#9a74ff' }
 
 export class BrainVolume extends Mesh {
-    constructor({ size: [x, y, z], origin: [left, front, bottom], image, fields }) {
+    constructor({ size: [x, y, z], low: [left, front, bottom], data, fields }) {
         // 每个体素的中心在整数坐标上，所以边缘在半个体素之外
         const low = new Vector3(left - SIZE / 2, bottom - DEPTH / 2, SIZE / 2 - front - y)
         const high = new Vector3(low.x + x, low.y + z, low.z + y)
         const color = name => ({ value: new Color().setStyle(COLORS[name], 'srgb-linear') }) // 着色器直接输出屏幕颜色，不再换算
         const uniforms = {
-            image: { value: texture(image, [x, y, z], RedFormat) }, fields: { value: texture(fields, [x, y, z]) },
+            image: { value: texture(data, [x, y, z], RedFormat) }, fields: { value: texture(fields, [x, y, z]) },
             low: { value: low }, high: { value: high }, show: { value: new Vector3(1, 1, 1) }, cut: { value: 0 }, brain: { value: 1 },
             necrosis: color('necrosis'), tumor: color('tumor'), edema: color('edema')
         }

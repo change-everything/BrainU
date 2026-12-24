@@ -2,7 +2,7 @@
 <h1 align="center">BrainU</h1>
 <p align="center">脑肿瘤 MRI 分割与三维阅片平台</p>
 
-导入一位患者的四种核磁共振影像，用 GPU 约 5 秒分割出水肿、增强肿瘤和坏死区域，直接在浏览器里看切片、3D 影像和肿瘤体积。
+导入一位患者的四种核磁共振影像，用 GPU 约 5 秒分割出强化肿瘤、坏死和水肿，直接在浏览器里看切片、3D 影像和肿瘤体积。
 
 ![3D 影像](docs/images/ui-3d.jpg)
 
@@ -13,10 +13,12 @@
 
 - **一次分割整个影像**：模型随代码提供，不需要另外下载或配置。支持 NVIDIA GPU、Apple 芯片的 GPU 和 CPU。
 - **四个画面同步**：轴位、矢状位、冠状位和 3D 影像同时显示，点一处，其他方向跳到同一位置。
+- **四种序列对照**：T1、T1c、T2、FLAIR 的同一层并排看，窗宽和窗位可以调。
 - **流畅翻层**：整个影像约 1.3 MB，一次读进浏览器，翻层时不再请求服务器。
 - **3D 影像**：用影像的灰度直接画出立体的脑，可以切到当前层，也可以把脑变淡，看里面的肿瘤。
 - **定量结果**：给出每个肿瘤区域的体积和每一层的面积，打开病例时停在肿瘤最大的一层。
 - **导出**：mha 分割结果、当前层的图片、GLB 格式的 3D 模型。
+- **导入 DICOM**：直接选医院导出的 DICOM 文件夹，自动识别四种序列，核对后对齐、去颅骨再分割。需要 GPU，见[部署文档](docs/deploy.md#导入医院导出的-dicom)。
 - **病例管理**：导入、查找、修改和删除病例，手机和电脑上都能用。
 
 ## 先看效果
@@ -38,9 +40,9 @@ npm run mock
 
 截图里的病例和影像都是模拟数据。
 
-| 病例 | 全屏阅片 |
+| 病例 | 阅片 |
 | --- | --- |
-| ![病例页](docs/images/ui-cases.jpg) | ![全屏阅片](docs/images/ui-viewer.jpg) |
+| ![病例页](docs/images/ui-cases.jpg) | ![阅片页](docs/images/ui-viewer.jpg) |
 
 ![导入页](docs/images/ui-import.jpg)
 
@@ -61,7 +63,7 @@ FastAPI ── MySQL        医生、病例、通知
 | 后端 | FastAPI、SQLAlchemy、MySQL |
 | 分割 | PyTorch、SimpleITK、NumPy |
 
-分割用的是 MONAI 发布的[预训练权重](https://huggingface.co/MONAI/brats_mri_segmentation)，不是本项目训练的。训练代码不在这个仓库里，见[训练模块](#训练模块)。MONAI 公布的验证集 Dice 是整个肿瘤 0.90、肿瘤核心 0.86、增强肿瘤 0.79。
+分割用的是 MONAI 发布的[预训练权重](https://huggingface.co/MONAI/brats_mri_segmentation)，不是本项目训练的。训练代码不在这个仓库里，见[训练模块](#训练模块)。MONAI 公布的验证集 Dice 是整个肿瘤 0.90、肿瘤核心 0.86、强化肿瘤 0.79。
 
 | 位置 | 内容 |
 | --- | --- |
@@ -106,6 +108,6 @@ BrainU 最初是作者自己的毕业设计，后来重写成了现在的平台�
 
 代码以 [PolyForm Noncommercial 1.0.0](LICENSE.md) 发布：学习、研究和教学可以免费使用和修改，不能用于商业用途，包括转卖。商业使用请先提交 Issue 联系作者。
 
-`python_server/models/monai-brats` 里的模型属于 MONAI Consortium，以 Apache 2.0 发布，不受上述限制，见 [NOTICE](NOTICE)。
+`python_server/models/monai-brats` 里的模型属于 MONAI Consortium，以 Apache 2.0 发布；`python_server/models/sri24` 里的标准脑以 CC BY-SA 3.0 发布。它们不受上述限制，见 [NOTICE](NOTICE)。
 
 在论文或课程作业里使用了本项目，请注明来源，并说明哪些部分是你自己完成的。使用内置模型时，还要按[模型说明](python_server/models/monai-brats/README.md)引用 BraTS 数据和 SegResNet 的论文。仓库不提供 BraTS 数据，请到官方渠道申请。

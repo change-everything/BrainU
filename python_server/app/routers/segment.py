@@ -1,21 +1,23 @@
 import shutil
-import uuid
 from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Form, Request, Response, UploadFile
 from fastapi.responses import FileResponse
+from pydantic import Field, PositiveInt, TypeAdapter
 from sqlalchemy import select
 
-from app import scan, stats, storage, surfaces, volume
-from app.api import ApiError, ok
-from app.config import get_settings
-from app.db import BrainFile, Notice, Patient, Session, now
+from app import cases, preprocess, scan, stats, storage, surfaces, volume
+from app.api import ApiError, Schema, ok
+from app.db import BrainFile, Patient, Session
 from app.jobs import Job
 from app.routers.patients import PatientIn
-from data_loader.volumes import InputError
+from data_loader.volumes import MODALS, InputError
 
 router = APIRouter(prefix="/tumor/segment", tags=["影像"])
+
+BLOCK = 1024 * 1024
+LAYOUT = TypeAdapter(dict[str, Annotated[list[PositiveInt], Field(min_length=1, max_length=20000)]])
 
 
 def _base_name(filename):
@@ -30,28 +32,80 @@ def _base_name(filename):
 def upload(files: list[UploadFile], patient_info: Annotated[str, Form(alias="patientInfo")]):
     patient = PatientIn.model_validate_json(patient_info)
     names = [_base_name(file.filename) for file in files]
-    file_id = uuid.uuid4().hex
-    folder = get_settings().brainu_upload_dir / file_id
-    try:
-        folder.mkdir(parents=True)
+
+    def save(folder):
         for name, file in zip(names, files):
             with open(folder / name, "wb") as target:
-                shutil.copyfileobj(file.file, target, 1024 * 1024)
-    except OSError as error:
-        shutil.rmtree(folder, ignore_errors=True)
-        raise ApiError("影像文件没有保存成功，请检查服务器影像目录的权限和剩余空间") from error
+                shutil.copyfileobj(file.file, target, BLOCK)
 
+    return ok(str(_create(patient, save)[1]))
+
+
+def _create(patient, save):
     try:
-        with Session.begin() as session:
-            row = Patient(**patient.model_dump(), is_handle=0, create_time=now())
-            session.add(row)
-            session.flush()
-            session.add(BrainFile(file_id=file_id, upload_path=str(folder), patient_id=row.id, create_time=now()))
-            session.add(Notice(context=f"您有新患者等待处理:【{row.patient_name}】", patient_id=row.id, is_handle=0, create_time=now()))
-    except Exception:
-        shutil.rmtree(folder, ignore_errors=True)
-        raise
-    return ok(str(folder))
+        return cases.create(patient, save)
+    except (InputError, storage.StorageError) as error:
+        raise ApiError(str(error)) from error
+
+
+class SeriesIn(Schema):
+    """一个 DICOM 序列的扫描参数，不含患者信息"""
+    name: str = ""
+    words: str = ""
+    images: int
+    tr: float | None = None
+    te: float | None = None
+    ti: float | None = None
+    thickness: float | None = None
+    axial: bool = False
+    contrast: str = ""
+    kind: str = ""
+
+
+@router.post("/dicom/identify")
+def identify_series(body: Annotated[list[SeriesIn], Field(max_length=2000)]):
+    """每种模态该用哪个序列，值是 body 里的位置。others 是也像这种模态的其他序列"""
+    dicom = _dicom()
+    series = [dicom.Series(**one.model_dump()) for one in body]
+    where = {id(one): i for i, one in enumerate(series)}
+    chosen, others = dicom.suggest(series)
+    return ok({"chosen": {modal: where[id(one)] for modal, one in chosen.items()},
+               "others": {modal: [where[id(one)] for one in alike] for modal, alike in others.items() if alike}})
+
+
+@router.post("/dicom")
+def upload_dicom(files: list[UploadFile], layout: Annotated[str, Form()], patient_info: Annotated[str, Form(alias="patientInfo")]):
+    """
+    一个序列有几百张，逐个上传很慢，也会超过表单的文件数限制，所以页面把每个序列首尾相接合成一个文件
+    :param files: 四个文件，文件名是模态
+    :param layout: {模态: [每一张的字节数]}
+    """
+    dicom = _dicom()
+    patient = PatientIn.model_validate_json(patient_info)
+    sizes = LAYOUT.validate_json(layout)
+    packed = {file.filename: file for file in files}
+    if set(packed) != set(MODALS) or set(sizes) != set(MODALS) or any(packed[modal].size != sum(sizes[modal]) for modal in MODALS):
+        raise ApiError("DICOM 没有上传完整，请重新导入")
+
+    def save(folder):
+        for modal in MODALS:
+            target = folder / storage.DICOM_DIR / modal
+            target.mkdir(parents=True)
+            for i, size in enumerate(sizes[modal]):
+                (target / f"{i:05d}.dcm").write_bytes(packed[modal].file.read(size))
+        dicom.check_saved(folder / storage.DICOM_DIR)
+
+    return ok(str(_create(patient, save)[1]))
+
+
+def _dicom():
+    """处理 DICOM 的组件是可选的，没有装好时在导入前就说明"""
+    try:
+        preprocess.check_installed()
+    except InputError as error:
+        raise ApiError(str(error)) from error
+    from app import dicom
+    return dicom
 
 
 @router.get("/jobs/current")
@@ -78,7 +132,7 @@ def start_segment(patient_id: int, request: Request):
         raise ApiError("没有找到这个病例的影像文件，请重新导入")
     if not Path(file.upload_path).is_dir():
         raise ApiError("服务器上找不到这个病例的影像文件夹，请重新导入")
-    job = Job(patient_id, patient.patient_name, request.state.doctor_id, file.upload_path)
+    job = Job(patient_id, patient.patient_name, request.state.doctor_id, file.upload_path, dicom=preprocess.is_needed(file.upload_path))
     request.app.state.jobs.start(job)
     return ok(job.view())
 

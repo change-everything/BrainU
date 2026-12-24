@@ -1,14 +1,6 @@
 import { ref, watchEffect } from 'vue'
 import { getStats } from '@/api/segment'
 
-// 界面上的肿瘤区域，从外到里。key 与后端 stats.py、surfaces.py 的名称一致
-export const REGIONS = [
-    { key: 'edema', name: '水肿', color: 'var(--ede)' },
-    { key: 'tumor', name: '增强肿瘤', color: 'var(--core)' },
-    { key: 'necrosis', name: '坏死/非增强', color: 'var(--nec)' }
-]
-export const allRegions = () => ({ edema: true, tumor: true, necrosis: true })
-
 const KEEP = 60
 const cache = new Map()
 
@@ -24,34 +16,25 @@ function fetchStats(base) {
     return request
 }
 
-const sum = list => list.reduce((a, b) => a + b, 0)
-
 function prepare({ volumes, planes }) {
-    const layers = {}
-    Object.entries(planes).forEach(([plane, { brain, edema, tumor, necrosis }]) => {
-        const total = edema.map((value, i) => value + tumor[i] + necrosis[i])
-        layers[plane] = {
-            brain: extent(brain),
-            // 层谱从外到里叠着画：外圈的高度包含里面的区域
-            edema: total,
-            tumor: tumor.map((value, i) => value + necrosis[i]),
-            necrosis,
-            // 肿瘤最大的一层，打开病例时先看这里
-            peak: sum(total) ? total.indexOf(Math.max(...total)) : middle(extent(brain))
-        }
-    })
+    const layers = Object.fromEntries(Object.entries(planes).map(([plane, { brain: area, edema, tumor, necrosis }]) => {
+        const core = tumor.map((value, i) => value + necrosis[i])
+        const whole = core.map((value, i) => value + edema[i])
+        // 零星的亮点不算脑
+        const brain = range(area, Math.max(...area) * 0.02) ?? [0, area.length - 1]
+        // 打开病例时先看强化和坏死合起来最大的一层，没有时看水肿最大的一层
+        const widest = [core, whole].find(areas => range(areas))
+        const start = widest ? widest.indexOf(Math.max(...widest)) : Math.round((brain[0] + brain[1]) / 2)
+        return [plane, { brain, whole: range(whole), core: range(core), start }]
+    }))
     return { volumes, total: volumes.edema + volumes.tumor + volumes.necrosis, layers }
 }
 
-// 脑从哪一层开始、到哪一层结束。零星的亮点不算
-function extent(brain) {
-    const limit = Math.max(...brain) * 0.02
-    const first = brain.findIndex(value => value > limit)
-    const last = brain.findLastIndex(value => value > limit)
-    return first < 0 ? [0, brain.length - 1] : [first, last]
+// 从哪一层开始、到哪一层结束，没有时是 null
+function range(areas, limit = 0) {
+    const first = areas.findIndex(value => value > limit)
+    return first < 0 ? null : [first, areas.findLastIndex(value => value > limit)]
 }
-
-const middle = ([first, last]) => Math.round((first + last) / 2)
 
 // 跟随 base 读取，换病例时只显示当前病例的结果
 export function useStats(base) {
@@ -69,8 +52,4 @@ export function useStats(base) {
         fetchStats(url).then(value => { if (current) stats.value = value }, reason => { if (current) error.value = reason.message })
     })
     return { stats, statsError: error, retryStats: () => { attempt.value++ } }
-}
-
-export function formatVolume(value) {
-    return value > 0 && value < 0.05 ? '<0.1' : value.toFixed(1)
 }

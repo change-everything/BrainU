@@ -9,7 +9,7 @@ const heightOf = index => index - (DEPTH - 1) / 2
 
 // 默认从患者的右前上方看，与轴位图像一样，患者的右侧在画面左边
 const VIEW = new Vector3(-0.51, 0.48, 0.71).normalize()
-const LETTERS = { 左: ['x', 1], 右: ['x', -1], 前: ['z', 1], 后: ['z', -1] }
+const LETTERS = { L: ['x', 1], R: ['x', -1], A: ['z', 1], P: ['z', -1] }
 const LETTER_GAP = 20 // 毫米
 const LETTER_SIZE = 22 // 像素，含文字四周的空白
 const SETTLE = 160 // 毫秒，画面停下来这么久以后换成清晰的
@@ -25,7 +25,7 @@ function letterSprite(letter) {
     context.lineJoin = 'round'
     context.strokeStyle = 'rgba(0, 0, 0, .75)' // 深色描边，压在浅色的脑表面上也看得清
     context.strokeText(letter, 32, 34)
-    context.fillStyle = '#d5d9e0'
+    context.fillStyle = '#b8b8b8'
     context.fillText(letter, 32, 34)
     const map = new CanvasTexture(canvas)
     map.colorSpace = SRGBColorSpace
@@ -158,6 +158,12 @@ export class BrainScene {
     draw(ratio) {
         if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio)
         this.renderer.render(this.scene, this.camera)
+    }
+
+    // 画完马上读，否则画布会被清空
+    picture() {
+        this.draw(this.sharp)
+        return this.renderer.domElement
     }
 
     dispose() {

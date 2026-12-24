@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from app import scan, storage
+from app import preprocess, scan, storage
 from app.config import ROOT, get_settings
 from data_loader.data_loader_self import DataLoaderSelf
 from data_loader.volumes import InputError, find_files
@@ -48,6 +48,13 @@ class Segmenter:
             self.net = net.to(self.device).eval()
         return self.net
 
+    def free_cache(self):
+        """去颅骨和分割是两个模型，把前一个占用的显存还回去"""
+        if self.device.type == "cuda":
+            torch.cuda.empty_cache()
+        elif self.device.type == "mps":
+            torch.mps.empty_cache()
+
     def predict(self, net, volume):
         """
         :param volume: 4D numpy    4 * 155 * 240 * 240
@@ -60,8 +67,12 @@ class Segmenter:
         """
         :param folder: 病例文件夹，分割结果也写在这里
         :param target: 切片保存到哪个文件夹
-        :param on_progress: 参数是阶段：loading、predicting。模型一次算完整个影像，没有更细的进度
+        :param on_progress: 参数是阶段：loading、predicting。模型一次算完整个影像，没有更细的进度。
+                            从 DICOM 导入的病例第一次分割时，前面还有 preprocess.run 的几个阶段
         """
+        if preprocess.is_needed(folder):
+            preprocess.run(folder, self.device, on_progress)
+            self.free_cache()
         on_progress("loading")
         storage.create_folder(target)
         files = find_files(folder)

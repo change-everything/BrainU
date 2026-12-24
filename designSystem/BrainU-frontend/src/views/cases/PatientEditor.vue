@@ -21,7 +21,7 @@ async function save() {
   saving.value = true
   try {
     await savePatient(patient)
-    toast('修改已保存')
+    toast('已保存')
     open.value = false
     emit('saved')
   } catch (error) {
@@ -33,5 +33,5 @@ async function save() {
 </script>
 
 <template>
-  <AppDialog v-model:open="open" title="修改患者信息" action="保存修改" :busy="saving" @submit="save"><PatientForm ref="form" v-model="draft" /></AppDialog>
+  <AppDialog v-model:open="open" title="患者信息" action="保存" :busy="saving" @submit="save"><PatientForm ref="form" v-model="draft" /></AppDialog>
 </template>

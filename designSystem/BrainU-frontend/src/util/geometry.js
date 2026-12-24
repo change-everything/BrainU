@@ -4,11 +4,11 @@ export const SIZE = 240
 export const DEPTH = 155
 export const PAD = 42
 
-// edges 依次是图像的上、右、下、左对应患者的哪个方向
+// edges 依次是图像的上、右、下、左对应患者的哪个方向：A 前、P 后、L 左、R 右、H 头、F 脚
 export const PLANES = {
-    se: { key: 'se', name: '轴位', count: DEPTH, edges: ['前', '左', '后', '右'], ends: ['脚侧', '头侧'] },
-    seSide: { key: 'seSide', name: '矢状位', count: SIZE, edges: ['上', '后', '下', '前'], ends: ['右侧', '左侧'] },
-    seFont: { key: 'seFont', name: '冠状位', count: SIZE, edges: ['上', '左', '下', '右'], ends: ['前侧', '后侧'] }
+    se: { key: 'se', name: '轴位', count: DEPTH, edges: ['A', 'L', 'P', 'R'] },
+    seSide: { key: 'seSide', name: '矢状位', count: SIZE, edges: ['H', 'P', 'F', 'A'] },
+    seFont: { key: 'seFont', name: '冠状位', count: SIZE, edges: ['H', 'L', 'F', 'R'] }
 }
 
 export const rowOfAxial = z => SIZE - 1 - PAD - z

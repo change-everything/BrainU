@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     brainu_jwt_secret: str = ""
     # auto 依次尝试 NVIDIA GPU（cuda）、Apple GPU（mps）和 CPU
     brainu_device: str = "auto"
+    # 去颅骨模型的文件夹，只有导入 DICOM 时用到，用 python -m app.hdbet 下载
+    brainu_hdbet_dir: Path = Path("models/hd-bet")
 
     @field_validator("brainu_jwt_secret")
     @classmethod
@@ -32,7 +34,7 @@ class Settings(BaseSettings):
             raise ValueError("至少要 32 个字符")
         return value
 
-    @field_validator("brainu_upload_dir")
+    @field_validator("brainu_upload_dir", "brainu_hdbet_dir")
     @classmethod
     def absolute(cls, value):
         return value if value.is_absolute() else ROOT / value

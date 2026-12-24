@@ -27,8 +27,8 @@ function focusFirst(event) {
         <DialogContent class="dlg" :aria-describedby="undefined" @pointer-down-outside.prevent @interact-outside.prevent @open-auto-focus="focusFirst">
           <form novalidate @submit.prevent="emit('submit')">
             <header>
-              <DialogTitle class="h2">{{ title }}</DialogTitle>
-              <DialogClose as-child><AppButton kind="ghost" size="s" icon="x" aria-label="关闭" /></DialogClose>
+              <DialogTitle class="t2">{{ title }}</DialogTitle>
+              <DialogClose as-child><AppButton kind="ghost" icon="x" aria-label="关闭" /></DialogClose>
             </header>
             <slot />
             <footer>

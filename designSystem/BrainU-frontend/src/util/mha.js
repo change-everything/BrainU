@@ -1,4 +1,6 @@
 // 读取 .mha（MetaImage）文件的中间一层，用来在上传前预览。
+import { grayImage } from './grayImage'
+
 const TYPES = {
     MET_UCHAR: [1, 'getUint8'], MET_CHAR: [1, 'getInt8'], MET_USHORT: [2, 'getUint16'], MET_SHORT: [2, 'getInt16'],
     MET_UINT: [4, 'getUint32'], MET_INT: [4, 'getInt32'], MET_FLOAT: [4, 'getFloat32'], MET_DOUBLE: [8, 'getFloat64']
@@ -46,17 +48,5 @@ export async function middleSlice(file) {
     const view = new DataView(buffer)
     const little = !/true/i.test(fields.BinaryDataByteOrderMSB || fields.ElementByteOrderMSB)
     const values = Array.from({ length: count }, (_, i) => view[getter](i * bytes, little))
-    const max = values.reduce((a, b) => Math.max(a, b), 0) || 1
-
-    const canvas = document.createElement('canvas')
-    canvas.width = width
-    canvas.height = height
-    const context = canvas.getContext('2d')
-    const image = context.createImageData(width, height)
-    values.forEach((value, i) => {
-        image.data.fill(Math.max(0, value) / max * 255, i * 4, i * 4 + 3)
-        image.data[i * 4 + 3] = 255
-    })
-    context.putImageData(image, 0, 0)
-    return { url: canvas.toDataURL(), size: `${width} × ${height} × ${depth}` }
+    return grayImage(values, width, height)
 }

@@ -1,34 +1,39 @@
 <script setup>
-import { computed } from 'vue'
+// 已分割列表里的一行。体积按病例分别读取，第一次要由后端算
+import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuTrigger } from 'reka-ui'
+import { useRouter } from 'vue-router'
+import AppButton from '@/components/ui/AppButton.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import LayerSpectrum from '@/components/LayerSpectrum.vue'
-import SliceImage from '@/components/SliceImage.vue'
 import { useStats } from '@/util/caseStats'
-import { formatAge, formatDate, formatGender } from '@/util/format'
-import { frames } from '@/util/geometry'
-import { segmentJob } from '@/util/segmentJob'
+import { formatDate, formatGender } from '@/util/format'
+import { formatVolume } from '@/util/regions'
 
 const props = defineProps({ patient: { type: Object, required: true } })
-
-const PEAK = 40 // 平方厘米。所有病例用同一个高度，能直接比较大小
+const emit = defineEmits(['edit', 'remove'])
+const router = useRouter()
 const { stats, statsError } = useStats(() => props.patient.slices)
-const frame = computed(() => (stats.value || statsError.value ? frames(stats.value).se : null)) // 等知道脑的大小再显示图片
-const mine = computed(() => segmentJob.patientId === props.patient.id)
-const day = computed(() => formatDate(props.patient.isHandle ? props.patient.updateTime : props.patient.createTime).slice(5))
+const volume = pick => (stats.value ? formatVolume(pick(stats.value)) : statsError.value || !props.patient.slices ? '–' : '')
 </script>
 
 <template>
-  <button type="button" class="row">
-    <span class="th" :class="{ blank: !patient.slices }">
-      <SliceImage v-if="patient.slices && frame" :base="patient.slices" :frame="frame" :fill="0.6" :line="0" thumbnail />
-      <AppIcon v-else-if="!patient.slices" name="cases" />
-    </span>
-    <span class="tx"><b>{{ patient.patientName }}</b><span>{{ formatGender(patient.patientGender) }}，{{ formatAge(patient.patientAge) }}</span></span>
-    <span class="rt">
-      <LayerSpectrum v-if="stats" :layers="stats.layers.se" :peak="PEAK" mini />
-      <em v-else-if="mine && segmentJob.status === 'running'">分割中</em>
-      <em v-else-if="mine && segmentJob.status === 'failed'" class="bad">没有完成</em>
-      <time>{{ day }}</time>
-    </span>
-  </button>
+  <tr class="go" @click="router.push('/cases/' + patient.id)">
+    <td><RouterLink :to="'/cases/' + patient.id" @click.stop><b>{{ patient.patientName }}</b></RouterLink></td>
+    <td class="mid-col">{{ formatGender(patient.patientGender) }}</td>
+    <td>{{ patient.patientAge }}</td>
+    <td class="n" :title="statsError || null">{{ volume(({ volumes }) => volumes.tumor) }}</td>
+    <td class="n mid-col" :title="statsError || null">{{ volume(({ total }) => total) }}</td>
+    <td class="opt-col">{{ formatDate(patient.updateTime) }}</td>
+    <td class="mid-col">{{ patient.handleByName }}</td>
+    <td class="end" @click.stop>
+      <DropdownMenuRoot :modal="false">
+        <DropdownMenuTrigger as-child><AppButton kind="ghost" size="s" icon="more" :aria-label="patient.patientName + '的更多操作'" /></DropdownMenuTrigger>
+        <DropdownMenuPortal>
+          <DropdownMenuContent class="pop" align="end" :side-offset="4" :collision-padding="12">
+            <DropdownMenuItem class="opt" @select="emit('edit')"><AppIcon name="edit" />修改信息</DropdownMenuItem>
+            <DropdownMenuItem class="opt danger" @select="emit('remove')"><AppIcon name="trash" />删除病例</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenuPortal>
+      </DropdownMenuRoot>
+    </td>
+  </tr>
 </template>

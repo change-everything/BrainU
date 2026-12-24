@@ -4,7 +4,7 @@ import { SelectContent, SelectItem, SelectItemIndicator, SelectItemText, SelectP
 import AppIcon from './AppIcon.vue'
 
 const props = defineProps({
-  options: { type: Array, required: true }, // [{ value, label }]
+  options: { type: Array, required: true }, // [{ value, label, detail }]，detail 只在展开后显示
   label: { type: String, default: '' },
   placeholder: { type: String, default: '请选择' },
   clearable: Boolean // 第一项是 placeholder，选它表示不限
@@ -26,12 +26,12 @@ const shown = computed(() => props.options.find(option => option.value === model
   <div class="field">
     <span v-if="label" class="lab">{{ label }}</span>
     <SelectRoot v-model="value">
-      <SelectTrigger class="inp pick" :aria-label="label || placeholder"><span :class="{ none: !shown }">{{ shown || placeholder }}</span><AppIcon name="down" /></SelectTrigger>
+      <SelectTrigger class="inp pick" :aria-label="label || $attrs['aria-label'] || placeholder"><span :class="{ none: !shown }">{{ shown || placeholder }}</span><AppIcon name="down" /></SelectTrigger>
       <SelectPortal>
         <SelectContent class="pop" position="popper" :side-offset="6" :collision-padding="10" :body-lock="false">
           <SelectViewport>
             <SelectItem v-for="item in items" :key="item.value" class="opt" :value="item.value">
-              <SelectItemText>{{ item.label }}</SelectItemText><SelectItemIndicator as-child><AppIcon name="check" /></SelectItemIndicator>
+              <div class="tx"><SelectItemText>{{ item.label }}</SelectItemText><small v-if="item.detail">{{ item.detail }}</small></div><SelectItemIndicator as-child><AppIcon name="check" /></SelectItemIndicator>
             </SelectItem>
           </SelectViewport>
         </SelectContent>

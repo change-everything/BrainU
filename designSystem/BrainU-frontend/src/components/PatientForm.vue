@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, reactive, ref } from 'vue'
+import { nextTick, reactive, ref, watch } from 'vue'
 import AppInput from './ui/AppInput.vue'
 import AppSelect from './ui/AppSelect.vue'
 
@@ -10,20 +10,23 @@ const GENDERS = [{ value: 0, label: '女' }, { value: 1, label: '男' }]
 
 const blank = value => value === undefined || value === null || String(value).trim() === ''
 const RULES = {
-  patientName: value => blank(value) && '请输入患者姓名',
-  patientAge: value => !blank(value) && !(/^\d+$/.test(String(value).trim()) && Number(value) <= 130) && '年龄应为 0 到 130 的整数',
+  patientName: value => blank(value) && '请填写姓名',
+  patientAge: value => !blank(value) && !(/^\d+$/.test(String(value).trim()) && Number(value) <= 130) && '0 到 130 的整数',
   patientPhone: value => {
     if (blank(value)) return ''
-    if (/[^\d\-+ ]/.test(value.trim())) return '电话只能包含数字、空格、+ 和 -'
+    if (/[^\d\-+ ]/.test(value.trim())) return '电话格式不对'
     return value.replace(/\D/g, '').length < 5 && '电话至少 5 位数字'
   },
-  patientIdcard: value => !blank(value) && !/^\d{17}[\dXx]$/.test(value.trim()) && '身份证号应为 18 位'
+  patientIdcard: value => !blank(value) && !/^\d{17}[\dXx]$/.test(value.trim()) && '应为 18 位'
 }
 
 function check(field) {
   errors[field] = RULES[field](patient.value[field]) || ''
   return !errors[field]
 }
+
+// 已经改对的，或者从影像里填进来的，不再显示原来的错误
+watch(patient, () => Object.keys(errors).filter(field => errors[field]).forEach(check), { deep: true })
 
 defineExpose({
   // 全部通过时返回整理好的内容，否则返回 null

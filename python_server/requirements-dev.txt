@@ -1,3 +1,5 @@
 -r requirements.txt
+dcm2niix
 httpx
+pydicom>=3.0
 pytest

@@ -10,20 +10,11 @@ export function formatDate(value, withTime = false) {
 }
 
 export function formatGender(value) {
-    return { 0: '女', 1: '男' }[value] || '性别未填'
-}
-
-export function formatAge(value) {
-    return value === null || value === undefined || value === '' ? '年龄未填' : value + ' 岁'
+    return { 0: '女', 1: '男' }[value] ?? ''
 }
 
 export function maskIdcard(value) {
     return value && value.length > 10 ? value.slice(0, 6) + '*'.repeat(value.length - 10) + value.slice(-4) : value
-}
-
-export function formatElapsed(ms) {
-    const seconds = Math.max(0, Math.floor(ms / 1000))
-    return `${Math.floor(seconds / 60)} 分 ${String(seconds % 60).padStart(2, '0')} 秒`
 }
 
 export function saveBlob(blob, fileName) {

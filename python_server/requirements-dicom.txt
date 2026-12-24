@@ -1,0 +1,6 @@
+# 导入 DICOM 时才需要，要求 Python 3.11 以上。装好后运行 python -m app.hdbet 下载去颅骨模型
+-r requirements.txt
+dcm2niix
+nnunetv2>=2.9
+pydicom>=3.0
+requests
