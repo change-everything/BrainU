@@ -61,7 +61,7 @@ FastAPI ── MySQL        医生、病例、通知
 | 后端 | FastAPI、SQLAlchemy、MySQL |
 | 分割 | PyTorch、SimpleITK、NumPy |
 
-分割用的是 MONAI 发布的[预训练权重](https://huggingface.co/MONAI/brats_mri_segmentation)，不是本项目训练的，仓库里目前也没有训练代码。MONAI 公布的验证集 Dice 是整个肿瘤 0.90、肿瘤核心 0.86、增强肿瘤 0.79。
+分割用的是 MONAI 发布的[预训练权重](https://huggingface.co/MONAI/brats_mri_segmentation)，不是本项目训练的。训练代码不在这个仓库里，见[训练模块](#训练模块)。MONAI 公布的验证集 Dice 是整个肿瘤 0.90、肿瘤核心 0.86、增强肿瘤 0.79。
 
 | 位置 | 内容 |
 | --- | --- |
@@ -70,6 +70,20 @@ FastAPI ── MySQL        医生、病例、通知
 | `python_server/unet` | 网络结构。平台使用 `segresnet.py`，`unet2d.py` 是基础的 2D U-Net，供学习参考 |
 | [python_server/models](python_server/models/monai-brats/README.md) | 内置的模型和它的来源、许可 |
 | [docs/deploy.md](docs/deploy.md) | 环境搭建、生产部署、升级和常见问题 |
+
+## 训练模块
+
+这个仓库负责推理和阅片，用的是现成的模型。如果你要做研究或毕业设计，**训练才是真正属于你的那部分工作**：数据怎么处理和划分，网络和损失函数怎么选，改动到底有没有用，结果可不可信。只调用现成的模型，很难回答“你做了什么”。
+
+作者另外写了一套和 BrainU 配套的训练模块，没有公开：
+
+- **数据**：识别 BraTS 2015、2018–2021 和 2023 的文件和标签，按患者划分，避免同一位患者同时出现在训练集和测试集。
+- **训练**：3D U-Net、Attention U-Net 和 SegResNet，三种损失函数，中断后可以接着训练。每个实验一个配置文件，方便做消融实验。
+- **评估**：分区域计算 Dice、HD95、灵敏度和精确率，测试缺少模态时的表现，用配对检验比较两个实验。
+- **接回平台**：训练好的 SegResNet 权重可以直接放进 BrainU，在浏览器里看自己模型的结果。
+- **课题手册**：选题方向、实验规则、时间安排和答辩常问的问题。
+
+它不包含 BraTS 数据和训练好的权重，实验要你自己做。需要训练模块，请[提交 Issue](https://github.com/change-everything/BrainU/issues/new) 联系作者获取。
 
 ## 毕业设计辅导
 
@@ -86,7 +100,7 @@ BrainU 最初是作者自己的毕业设计，后来重写成了现在的平台�
 
 不代写论文，不代做程序和实验，不提供可以直接提交的成品，也不承诺成绩。开始前请先确认学校和导师允许校外辅导。
 
-咨询或获取高清图，请[提交 Issue](https://github.com/change-everything/BrainU/issues/new)，写明课题方向，以及卡在哪里或需要哪张图。Issue 是公开的，不要写姓名、学校和联系方式。
+咨询、获取训练模块或高清图，请[提交 Issue](https://github.com/change-everything/BrainU/issues/new)，写明课题方向，以及卡在哪里或需要哪张图。Issue 是公开的，不要写姓名、学校和联系方式。
 
 ## 许可与引用
 
