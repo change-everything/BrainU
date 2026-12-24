@@ -1,9 +1,8 @@
-// 界面预览用的模拟后端，接口路径和返回格式与 python_server 一致。数据都是编造的，重启后还原。
+// 界面预览用的后端，接口路径和返回格式与 python_server 一致。医生和联系方式是编造的，重启后还原。
+// 影像和分割结果来自一位真实患者，出处见 data/README.md。这里不能分割，每个病例看到的都是这一例
 import express from 'express'
-import scan from './scan.js'
-import stats from './stats.js'
-import surfaces from './surfaces.js'
-import volume from './volume.js'
+import { readFileSync } from 'node:fs'
+import { gunzipSync, gzipSync } from 'node:zlib'
 
 const DAY = 86400000
 const SEGMENT_MS = 8000
@@ -15,19 +14,26 @@ const doctors = [
     { id: '3', doctorName: '陈立', doctorId: 100003, doctorPhone: '13800000003', doctorEmail: 'chen@example.com', doctorOffice: '神经外科', status: 0 }
 ]
 const caseId = i => String(1870000000000000100n + BigInt(i) * 1000n) // 和旧数据一样是 19 位，超出 JavaScript 能精确表示的整数
-const sliceBase = (id, seed) => `/api/tumor/segment/slices/${id}/demo${seed}`
+const sliceBase = id => `/api/tumor/segment/slices/${id}/preview`
 let patients = [
-    ['沈佳宁', 47, 0, 0], ['罗建国', 63, 1, 0], ['唐雨欣', 35, 0, 0], ['何志强', 58, 1, 0],
-    ['苏婉清', 52, 0, 1], ['韩冬', 41, 1, 1], ['叶文静', 66, 0, 1], ['邵振华', 59, 1, 1], ['梁思远', 29, 1, 1], ['冯玉兰', 71, 0, 1],
-    ['曹磊', 44, 1, 1], ['秦雪', 38, 0, 1], ['段海涛', 55, 1, 1], ['孟晓彤', 33, 0, 1], ['潘卫东', 62, 1, 1], ['姚丽华', 49, 0, 1]
-].map(([patientName, patientAge, patientGender, isHandle], i) => ({
-    id: caseId(i), patientName, patientAge, patientGender, isHandle,
-    patientPhone: '1390000' + String(1000 + i), patientIdcard: '110101' + (2025 - patientAge) + '0101' + String(1000 + i),
-    createTime: Date.now() - (i + 1) * DAY * 0.7,
-    updateTime: isHandle ? Date.now() - i * DAY * 0.6 : null,
-    handleBy: isHandle ? String(100001 + i % 3) : null,
-    slices: isHandle ? sliceBase(caseId(i), i) : null
+    { patientName: '文件损坏的病例', isHandle: 0 }, // 固定分割失败，用来预览出错时的界面
+    { patientName: 'UPENN-GBM-00002', patientAge: 61, patientGender: 0, isHandle: 0, dicom: true },
+    { patientName: 'UPENN-GBM-00002', patientAge: 61, patientGender: 0, isHandle: 1 }
+].map((patient, i) => ({
+    patientAge: null, patientGender: null, patientPhone: '', patientIdcard: '', ...patient, id: caseId(i),
+    createTime: Date.now() - (i + 1) * DAY,
+    updateTime: patient.isHandle ? Date.now() - i * DAY : null,
+    handleBy: patient.isHandle ? '100001' : null,
+    slices: patient.isHandle ? sliceBase(caseId(i)) : null
 }))
+
+const data = name => readFileSync(new URL(`./data/${name}`, import.meta.url))
+// T1 和 T2 只存了影像，后面 3D 用的各区域范围补成空的。3D 只用 T1c
+function volume(modal) {
+    if (modal === 'T1c') return data('volume-T1c.gz')
+    const image = gunzipSync(data(`image-${modal}.gz`))
+    return gzipSync(Buffer.concat([image, Buffer.alloc(4 * (image.length - 12))]), { level: 1 })
+}
 
 const ok = data => ({ code: 0, msg: '成功！', data })
 const page = (list, req) => {
@@ -79,7 +85,7 @@ export default function mock(app) {
     const upload = dicom => (req, res) => {
         req.resume()
         req.on('end', () => {
-            patients.unshift({ id: String(Date.now()), patientName: '新导入病例', patientAge: 50, patientGender: 1, isHandle: 0, createTime: Date.now(), patientPhone: '', patientIdcard: '', dicom })
+            patients.unshift({ id: String(Date.now()), patientName: '新导入病例', patientAge: null, patientGender: null, isHandle: 0, createTime: Date.now(), patientPhone: '', patientIdcard: '', dicom })
             res.json(ok('/tmp/demo'))
         })
     }
@@ -98,13 +104,11 @@ export default function mock(app) {
         res.json(ok({ chosen, others }))
     })
     const packed = (res, content) => res.set({ 'Content-Encoding': 'gzip', 'Cache-Control': 'private, max-age=3600' }).type('application/octet-stream').send(content)
-    app.get('/api/tumor/segment/slices/:id/demo:seed/scan', (req, res) => packed(res, scan(Number(req.params.seed)).whole))
-    app.get('/api/tumor/segment/slices/:id/demo:seed/thumbnail', (req, res) => packed(res, scan(Number(req.params.seed)).thumbnail))
-    app.get('/api/tumor/segment/slices/:id/demo:seed/stats', (req, res) => res.set('Cache-Control', 'private, max-age=3600').json(ok(stats(Number(req.params.seed)))))
-    app.get('/api/tumor/segment/slices/:id/demo:seed/surfaces', wait(1200), (req, res) => res.type('model/gltf-binary').send(surfaces(Number(req.params.seed))))
-    app.get('/api/tumor/segment/slices/:id/demo:seed/volume/:modal', (req, res) => packed(res, volume(Number(req.params.seed))))
-    app.get('/api/tumor/segment/downloadTumor', (req, res) => res.type('application/octet-stream').send(Buffer.from('mock mha')))
-    // “罗建国”固定失败，用来预览出错时的界面
+    app.get('/api/tumor/segment/slices/:id/preview/scan', (req, res) => packed(res, data('scan.gz')))
+    app.get('/api/tumor/segment/slices/:id/preview/stats', (req, res) => res.set('Cache-Control', 'private, max-age=3600').json(ok(JSON.parse(data('stats.json')))))
+    app.get('/api/tumor/segment/slices/:id/preview/surfaces', (req, res) => res.json({ code: 50001, msg: '预览界面不能导出 3D 模型', data: null }))
+    app.get('/api/tumor/segment/slices/:id/preview/volume/:modal', (req, res) => packed(res, volume(req.params.modal)))
+    app.get('/api/tumor/segment/downloadTumor', (req, res) => res.type('application/octet-stream').send(data('result.mha')))
     let job = null
     const jobView = () => {
         const elapsed = Date.now() - job.startedAt
@@ -116,8 +120,8 @@ export default function mock(app) {
         if (job && job.status === 'running') return res.json({ code: 50001, msg: `正在分割${job.patientName}的影像，完成后才能开始下一个`, data: null })
         const mine = job = { id: String(Date.now()), patientId: patient.id, patientName: patient.patientName, status: 'running', error: '', dicom: Boolean(patient.dicom), startedAt: Date.now() }
         setTimeout(() => {
-            if (patient.patientName === '罗建国') return Object.assign(mine, { status: 'failed', error: 'T1c 文件读不出来，可能已损坏' })
-            Object.assign(patient, { isHandle: 1, slices: sliceBase(patient.id, patients.indexOf(patient)), handleBy: '100001', updateTime: Date.now() })
+            if (patient.patientName === '文件损坏的病例') return Object.assign(mine, { status: 'failed', error: 'T1c 文件读不出来，可能已损坏' })
+            Object.assign(patient, { isHandle: 1, slices: sliceBase(patient.id), handleBy: '100001', updateTime: Date.now() })
             mine.status = 'done'
         }, SEGMENT_MS)
         res.json(ok(jobView()))

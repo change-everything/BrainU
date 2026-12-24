@@ -1,16 +1,15 @@
-// 登录页的等高线大脑：每条线是一层扫描，线的粗细表示明暗，穿过肿瘤的部分换成蓝色。只在画面变化时渲染
+// 登录页的等高线大脑，表面是从一位真实患者的 T1 影像提取的，UPENN-GBM-00002。每条线是一层扫描，线的粗细表示明暗，穿过肿瘤的部分换成蓝色。只在画面变化时渲染
 import {
-    AlwaysStencilFunc, BufferAttribute, BufferGeometry, Color, CustomBlending, EqualStencilFunc, InterleavedBuffer, InterleavedBufferAttribute,
+    AlwaysStencilFunc, BufferAttribute, BufferGeometry, Color, CustomBlending, EqualStencilFunc,
     KeepStencilOp, LessEqualDepth, Mesh, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, ReplaceStencilOp, Scene, ShaderMaterial, Vector3, WebGLRenderer
 } from 'three'
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import modelUrl from './engraving.bin?url'
 
 const VIEW = { yaw: -1.05, pitch: 0.2 }
-const CENTER = [-1, -16, -5]
+const CENTER = [-1, -7, -10]
 const GAP = 0.84 // 线距，毫米
-const SCAN_FROM = -84
-const SCAN_TO = 66
+const SCAN_FROM = -74
+const SCAN_TO = 68
 const SCAN_MS = 2600
 
 const VERTEX = `attribute float occ; varying vec3 vN; varying vec3 vP; varying vec3 vV; varying float vO;
@@ -46,24 +45,39 @@ const FRAGMENT = `varying vec3 vN; varying vec3 vP; varying vec3 vV; varying flo
 
 let model = null
 
-// 文件格式：4 字节长度 + JSON 目录 + meshopt 压缩的顶点和序号
+// 文件用 gzip 压缩：4 字节长度 + JSON 目录 { 名称: [顶点数, 序号数] }，然后是每个表面的数据。
+// 位置（16 位，单位 0.01 毫米）和序号存的是差值，并且按列排放，这样压缩得更小
 function loadModel() {
-    model = model || Promise.all([fetch(modelUrl).then(response => response.arrayBuffer()), MeshoptDecoder.ready]).then(([buffer]) => {
+    model = model || fetch(modelUrl).then(({ body }) => new Response(body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()).then(buffer => {
         const length = new DataView(buffer).getUint32(0, true)
         const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, length)))
-        const read = ({ at, size }) => new Uint8Array(buffer, 4 + length + at, size)
-        return Object.fromEntries(Object.entries(head).map(([name, { vertices, indices, vertex, index }]) => {
-            const bytes = new Uint8Array(vertices * 12)
-            MeshoptDecoder.decodeVertexBuffer(bytes, vertices, 12, read(vertex))
-            const order = new Uint8Array(indices * 4)
-            MeshoptDecoder.decodeIndexBuffer(order, indices, 4, read(index))
+        let at = 4 + length
+        const take = size => new Uint8Array(buffer, (at += size) - size, size)
+        return Object.fromEntries(Object.entries(head).map(([name, [vertices, indices]]) => {
+            const steps = new Int16Array(take(6 * vertices).slice().buffer)
+            const turned = new Int8Array(take(3 * vertices).slice().buffer)
+            const position = new Int16Array(3 * vertices)
+            const normal = new Int8Array(3 * vertices)
+            for (let axis = 0; axis < 3; axis++) {
+                for (let i = 0, value = 0; i < vertices; i++) {
+                    position[3 * i + axis] = value += steps[axis * vertices + i]
+                    normal[3 * i + axis] = turned[axis * vertices + i]
+                }
+            }
+            const occ = take(vertices).slice()
+            const bytes = take(4 * indices)
+            const read = i => bytes[i] | bytes[indices + i] << 8 | bytes[2 * indices + i] << 16 | bytes[3 * indices + i] << 24
+            const order = new Uint32Array(indices)
+            const triangles = indices / 3
+            for (let i = 0, first = 0; i < triangles; i++) {
+                first += read(i)
+                order.set([first, first + read(triangles + i), first + read(2 * triangles + i)], 3 * i)
+            }
             const geometry = new BufferGeometry()
-            const interleaved = Type => new InterleavedBuffer(new Type(bytes.buffer), 12 / Type.BYTES_PER_ELEMENT)
-            const [shorts, chars, plain] = [Int16Array, Int8Array, Uint8Array].map(interleaved)
-            geometry.setAttribute('position', new InterleavedBufferAttribute(shorts, 3, 0, true))
-            geometry.setAttribute('normal', new InterleavedBufferAttribute(chars, 3, 8, true))
-            geometry.setAttribute('occ', new InterleavedBufferAttribute(plain, 1, 6, true))
-            geometry.setIndex(new BufferAttribute(new Uint32Array(order.buffer), 1))
+            geometry.setAttribute('position', new BufferAttribute(position, 3, true))
+            geometry.setAttribute('normal', new BufferAttribute(normal, 3, true))
+            geometry.setAttribute('occ', new BufferAttribute(occ, 1, true))
+            geometry.setIndex(new BufferAttribute(order, 1))
             return [name, geometry]
         }))
     })
@@ -148,7 +162,7 @@ export async function createEngraving(dom, { still, colors, place }) {
     function tick(now) {
         frame = 0
         let moving = false
-        if (state.scan < 60) {
+        if (state.scan < SCAN_TO) {
             state.started = state.started || now
             const p = Math.min(1, (now - state.started) / SCAN_MS)
             const eased = p < 0.5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2

@@ -101,6 +101,7 @@
     .page__head::after { content: ''; order: 1; flex-basis: 100%; margin-top: -12px; }
     .page__head .search, .page__head .pickone { order: 2; flex: 1 1 140px; width: auto; }
     .tbl .mid-col { display: none; }
+    .tbl:is(.done, .pending) th:nth-child(1) { width: 45%; }
     .stage__bar { display: none; }
     .login { padding: 24px; }
     .login .brand { font-size: 20px; gap: 8px; }

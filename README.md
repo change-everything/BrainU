@@ -23,7 +23,7 @@
 
 ## 先看效果
 
-不需要后端、数据库和显卡，装好 Node.js 22 就能用模拟数据打开完整界面：
+不需要后端、数据库和显卡，装好 Node.js 22 就能用一例真实的公开影像打开完整界面：
 
 ```bash
 git clone https://github.com/change-everything/BrainU.git
@@ -38,7 +38,7 @@ npm run mock
 
 ## 界面
 
-截图里的病例和影像都是模拟数据。
+影像来自公开数据集 [UPENN-GBM](https://doi.org/10.7937/TCIA.709X-DN49)（病例 UPENN-GBM-00002，CC BY 4.0），经过对齐、去颅骨和裁剪，肿瘤由内置模型分割。
 
 | 病例 | 阅片 |
 | --- | --- |

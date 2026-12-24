@@ -6,7 +6,7 @@ import { defineConfig } from 'vite'
 // 后端不在本机时：BRAINU_API=https://主机/api npm run serve
 const api = process.env.BRAINU_API || 'http://127.0.0.1:8000/api'
 
-// npm run mock：由 mock/ 里的模拟数据应答，不会访问真正的后端
+// npm run mock：由 mock/ 应答，不会访问真正的后端
 const mockServer = () => ({
     name: 'brainu-mock',
     async configureServer(server) {

@@ -9,3 +9,24 @@ Consortium under the Apache License 2.0, see the LICENSE file in that folder.
 The files in python_server/models/sri24 are not covered by that license either.
 They are the unmodified SRI24 atlas under the Creative Commons
 Attribution-ShareAlike 3.0 Unported License, see the LICENSE file in that folder.
+
+The following files are not covered by that license either. They are derived
+from case UPENN-GBM-00002 of the UPENN-GBM collection:
+
+  Bakas, S., Sako, C., Akbari, H., et al. (2021). Multi-parametric magnetic
+  resonance imaging (mpMRI) scans for de novo Glioblastoma (GBM) patients from
+  the University of Pennsylvania Health System (UPENN-GBM) (Version 2).
+  The Cancer Imaging Archive. https://doi.org/10.7937/TCIA.709X-DN49
+
+The collection is published under the Creative Commons Attribution 4.0
+International License (https://creativecommons.org/licenses/by/4.0/).
+
+  designSystem/BrainU-frontend/mock/data
+  designSystem/BrainU-frontend/src/scene/engraving.bin
+  docs/ui-design-v2
+  docs/images/ui-3d.jpg, ui-cases.jpg, ui-viewer.jpg and ui-import.jpg
+
+Changes: the scans were registered to an atlas, skull-stripped, cropped and
+rescaled to 8 bits. ui-import.jpg shows them before these steps. The tumour
+regions were segmented by the model above and are not expert annotations. The
+brain surface was extracted from the T1 scan.
