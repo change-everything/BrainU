@@ -14,6 +14,7 @@ import SliceView from '@/components/SliceView.vue'
 import { downloadTumorFile, getSurfaces } from '@/api/segment'
 import { findCase } from '@/util/cases'
 import { useStats } from '@/util/caseStats'
+import { demo } from '@/util/demo'
 import { toast } from '@/util/feedback'
 import { formatDate, formatGender, maskIdcard, saveBlob } from '@/util/format'
 import { crosshair, frames, locate, PLANES, SIZE } from '@/util/geometry'
@@ -213,7 +214,7 @@ function savePicture() {
           <DropdownMenuContent class="pop t-dark" align="end" :side-offset="8" :collision-padding="12">
             <DropdownMenuItem class="opt" @select="savePicture">当前图片<small>PNG</small></DropdownMenuItem>
             <DropdownMenuItem class="opt" @select="saveLabels">分割文件<small>MHA</small></DropdownMenuItem>
-            <DropdownMenuItem class="opt" @select="saveModel">3D 模型<small>GLB</small></DropdownMenuItem>
+            <DropdownMenuItem v-if="!demo?.offline" class="opt" @select="saveModel">3D 模型<small>GLB</small></DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenuPortal>
       </DropdownMenuRoot>

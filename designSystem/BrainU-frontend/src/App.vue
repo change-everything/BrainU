@@ -1,7 +1,11 @@
 <script setup>
 import { ConfigProvider } from 'reka-ui'
 import ConfirmHost from '@/components/ConfirmHost.vue'
+import DemoMark from '@/components/DemoMark.vue'
 import ToastHost from '@/components/ToastHost.vue'
+import { demo, loadDemo } from '@/util/demo'
+
+loadDemo()
 </script>
 
 <template>
@@ -9,5 +13,6 @@ import ToastHost from '@/components/ToastHost.vue'
     <RouterView />
     <ConfirmHost />
     <ToastHost />
+    <DemoMark v-if="demo" />
   </ConfigProvider>
 </template>

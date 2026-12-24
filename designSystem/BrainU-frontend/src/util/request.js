@@ -10,6 +10,11 @@ const service = axios.create({
     withCredentials: true // 允许携带cookie
 })
 
+// 静态演示没有后端，由浏览器自己应答。其他构建里不包含这部分
+if (import.meta.env.MODE === 'demo') {
+    service.defaults.adapter = async config => (await import('@/demo/backend')).answer(config)
+}
+
 service.interceptors.request.use(config => {
     const token = getToken()
     if (token) {

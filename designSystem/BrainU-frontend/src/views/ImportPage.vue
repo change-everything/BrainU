@@ -5,6 +5,7 @@ import AppButton from '@/components/ui/AppButton.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import PatientForm from '@/components/PatientForm.vue'
 import { identifySeries, uploadDicom, uploadFile } from '@/api/segment'
+import { demo } from '@/util/demo'
 import { toast } from '@/util/feedback'
 import { middleSlice } from '@/util/mha'
 import { isLabel, MODALITIES, nameOf } from '@/util/modalities'
@@ -13,6 +14,8 @@ import { isLabel, MODALITIES, nameOf } from '@/util/modalities'
 const DicomSeries = defineAsyncComponent(() => import('@/components/DicomSeries.vue'))
 
 const router = useRouter()
+// 演示模式不能导入，直接打开这个地址时回到病例页
+watch(demo, on => { if (on) router.replace('/cases') }, { immediate: true })
 const MODALS = MODALITIES.map(({ key }) => key)
 const names = keys => keys.map(nameOf).join('、')
 const emptySlots = () => MODALITIES.map(({ key, name }) => ({ key, name, file: null, preview: null })) // preview 画不出来时是空字符串

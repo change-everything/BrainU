@@ -1,6 +1,8 @@
 .DS_Store
 node_modules
 /dist
+/dist-demo
+.wrangler
 
 
 # local env files

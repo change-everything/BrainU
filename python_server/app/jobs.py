@@ -48,8 +48,10 @@ class Job:
 
 
 class Jobs:
-    def __init__(self, worker=None):
+    def __init__(self, worker=None, on_done=None):
+        """:param on_done: 每次分割成功后调用，在页面看到完成之前"""
         self.worker = worker or Worker()
+        self._on_done = on_done
         self._jobs = OrderedDict()
         self._current = None
         self._lock = Lock()
@@ -87,7 +89,7 @@ class Jobs:
 
         try:
             self.worker.run(task, on_progress)
-            _save_result(job)
+            save_result(job)
         except Exception as error:
             storage.discard(job.slices)
             if isinstance(error, SegmentationFailed):
@@ -95,10 +97,15 @@ class Jobs:
             logger.exception("任务出错")
             return "分割结果没有保存，请查看后端日志"
         storage.discard_older(job.slices)
+        if self._on_done:
+            try:
+                self._on_done()
+            except Exception:
+                logger.exception("分割已完成，后续处理出错")
         return ""
 
 
-def _save_result(job):
+def save_result(job):
     # 只更新分割相关的字段，不覆盖推理期间对患者信息的修改
     with Session.begin() as session:
         updated = session.execute(update(Patient).where(Patient.id == job.patient_id).values(

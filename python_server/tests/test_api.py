@@ -52,7 +52,7 @@ def test_every_route_needs_login(client):
     client.headers.pop("Authorization")
     checked = 0
     for path, methods in app.openapi()["paths"].items():
-        if path in ("/api/auth/login", "/api/health"):
+        if path in ("/api/auth/login", "/api/health", "/api/config"):
             continue
         for method in methods:
             response = client.request(method, path.replace("{", "").replace("}", ""))

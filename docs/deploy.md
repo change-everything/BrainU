@@ -259,6 +259,75 @@ http://127.0.0.1:28088
 9. 右侧出现 3D 影像，肿瘤所在的一侧（左或右）与轴位图像一致。
 10. 反复进出阅片页，浏览器内存和 GPU 上下文不持续增长。
 
+## 演示模式
+
+给别人试用，或者自己先看看效果时用。不需要 MySQL，装好后端依赖就能启动。在 `python_server/.env` 里设置，或者直接加在命令前面：
+
+```bash
+BRAINU_DEMO=true uvicorn app.main:app --port 8000
+```
+
+前端不用改，照常启动或构建。开启后：
+
+- 每个页面都有“BrainU 演示”水印。导出的图片和文件没有。
+- 登录页已经填好默认账号（工号 `100001`，密码 `brainu-demo`），点“登录”就能进去。
+- 访客只能查看、导出和分割。导入、修改和删除在页面上不显示，后端也会拒绝。
+- 内置三位编造的医生和一例真实的公开影像：一个已经分割好，一个待分割，可以现场分割。待分割的那个分割完后会自动补一个新的，它的结果只保留最近 3 个。影像的[出处在这里](../python_server/demo/README.md)。
+- 数据放在影像目录下的 `demo-*` 临时文件夹里，不连 MySQL，不会碰到正式的病例。停止后端时全部删除，下次启动恢复原样。后端被强行结束时，这个文件夹会留下来，可以手动删除。
+- 登录凭证使用随机密钥，不能用在正式环境里。
+
+放到服务器上，用[一键部署脚本](#一键部署)，默认就是演示模式。没有服务器时，可以[部署到 Cloudflare](#部署到-cloudflare)。
+
+放到公网前请注意：
+
+- 所有访客共用一个账号，同一时间只能分割一个病例，其他人要等它完成。没有 GPU 的服务器上一次要一两分钟。
+- 分割的次数没有限制。需要时在 Nginx 里限制请求频率。
+- 正式环境不要开启。
+
+## 部署到 Cloudflare
+
+后端要运行 PyTorch，Cloudflare Workers 和 Pages 都跑不了。这里部署的是静态演示：页面自带一例公开影像，由浏览器自己应答接口，不需要服务器和数据库。
+
+和上面的演示模式比，水印、账号、病例和限制都一样，不同的是：
+
+- 不运行模型，“开始分割”播放的是内置模型预先算好的结果。帮助里有说明。
+- 每位访客的数据各自独立，关掉标签页就还原。
+- 不能导出 3D 模型，图片和分割文件可以。
+
+### 从本机发布
+
+在 `designSystem/BrainU-frontend` 里，第一次先登录 Cloudflare：
+
+```bash
+npx wrangler@4 login
+```
+
+```bash
+npm run deploy:demo
+```
+
+网址是 `wrangler.jsonc` 里 `routes` 写的域名，发布时会自动添加 DNS 记录和证书。部署到自己的账号时，换成自己的域名，或者删掉 `routes`，改用 `https://brainu-demo.你的子域.workers.dev`。先在本机看效果：
+
+```bash
+npm run build:demo && npx wrangler@4 dev
+```
+
+### 推送代码后自动发布
+
+在 Cloudflare 控制台的 Workers & Pages 里新建项目，连接 GitHub 仓库，然后填写：
+
+| 设置 | 内容 |
+| --- | --- |
+| Root directory | `designSystem/BrainU-frontend` |
+| Build command | `npm run build:demo` |
+| Deploy command | `npx wrangler deploy` |
+
+项目名要和 `wrangler.jsonc` 里的 `name` 一样。
+
+### 域名
+
+域名写在 `wrangler.jsonc` 的 `routes` 里，要先托管在同一个 Cloudflare 账号。`workers.dev` 在国内经常打不开，给国内的人看时建议用自己的域名，但速度仍然不稳定。
+
 ## 导入医院导出的 DICOM
 
 可选功能，要另外安装。需要 Python 3.11 以上和 GPU（NVIDIA 或 Apple 芯片）；只有 CPU 时会直接提示不能处理，因为在 16 GB 内存的电脑上实测内存不够。
@@ -322,6 +391,34 @@ python -m app.import_dicom /path/to/dicom
 ## 生产环境部署
 
 以下示例以 Ubuntu、Nginx、systemd、单机部署为基础。真实临床或互联网环境还需要完善审计、备份、密钥管理、网络隔离和合规措施。
+
+### 一键部署
+
+适合一台新的 Ubuntu 22.04、24.04 或 Debian 12 服务器。脚本 [deploy/install.sh](../deploy/install.sh) 会安装 Nginx、Node.js 和 Python 依赖，构建页面，用 systemd 启动后端：
+
+```bash
+sudo git clone https://github.com/change-everything/BrainU.git /opt/brainu/current
+```
+
+```bash
+sudo bash /opt/brainu/current/deploy/install.sh brainu.example.com --https
+```
+
+- 没有域名时填服务器的 IP，去掉 `--https`。
+- `--https` 用 Let's Encrypt 申请证书，之后自动续期。域名要先解析到这台服务器。
+- 服务器在国内时加上 `--china`，从镜像下载依赖。
+- 没有 NVIDIA 显卡时安装 CPU 版 PyTorch，建议 16 GB 内存。
+- 第一次运行会创建 `/etc/brainu/backend.env`，内容是[演示模式](#演示模式)。部署正式环境时，先按下面第 2 步写好这个文件，并[初始化 MySQL](#3-初始化-mysql)，再运行脚本。以后不会覆盖它。
+- 每次运行都会重新生成 `brainu-backend.service` 和 `/etc/nginx/conf.d/brainu.conf`，直接改这两个文件会丢失。
+- 不包括导入 DICOM 用的组件，需要时另外[安装](#导入医院导出的-dicom)到 `/opt/brainu/venv`。
+
+更新代码后再运行一次脚本就是升级，会重启后端，中断正在进行的分割：
+
+```bash
+sudo git -C /opt/brainu/current pull
+```
+
+下面是手动部署的步骤，内容和脚本基本一致。
 
 ### 1. 推荐目录
 

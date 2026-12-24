@@ -22,6 +22,22 @@ npm run mock
 
 打开 http://localhost:28088 ，工号 `100001`，密码随意（`000000` 除外，用来预览登录失败）。影像和分割结果来自一位真实患者，[出处在这里](mock/data/README.md)。这里不会真的分割，每个病例看到的都是这一例；“文件损坏的病例”固定分割失败，用来预览出错时的界面。导入页可以选真实的 DICOM 文件夹，文件只在本机读取，模拟后端不保存。
 
+预览演示模式的水印和默认账号：
+
+```bash
+BRAINU_DEMO=true npm run mock
+```
+
+连接真正的后端时，是否演示由后端的 `BRAINU_DEMO` 决定，见[部署文档](../../docs/deploy.md#演示模式)。
+
+## 静态演示
+
+```bash
+npm run build:demo
+```
+
+产物在 `dist-demo`，不需要后端，可以放到任何静态网站上，见[部署到 Cloudflare](../../docs/deploy.md#部署到-cloudflare)。
+
 ## 检查和构建
 
 ```bash
@@ -46,6 +62,7 @@ npm run build
 | `src/util/regions.js` | 三个肿瘤区域的名称和颜色 |
 | `src/scene` | 3D。`volume.js` 用影像的灰度直接画出脑，`engraving.bin` 是登录页的大脑，表面从一位真实患者的 T1 影像提取，出处见仓库的 `NOTICE` |
 | `src/styles` | `app.css` 是颜色、圆角和阴影，深色在同一个文件里；`ui.css` 是控件，`pages.css` 是页面，`viewer.css` 是阅片页 |
-| `mock` | 预览用的后端和一例真实影像，只在 `npm run mock` 时使用 |
+| `mock` | 预览用的后端和一例真实影像，`npm run mock` 时使用。影像也用在静态演示里 |
+| `src/demo` | 静态演示在浏览器里应答接口的部分，只包含在 `npm run build:demo` 里 |
 
 设计稿在仓库的 `docs/ui-design-v2`，用浏览器打开里面的 `index.html`。

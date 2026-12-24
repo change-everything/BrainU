@@ -3,7 +3,7 @@ import vue from 'eslint-plugin-vue'
 import globals from 'globals'
 
 export default [
-    { ignores: ['dist/**'] },
+    { ignores: ['dist/**', 'dist-demo/**', '.wrangler/**'] },
     js.configs.recommended,
     ...vue.configs['flat/essential'],
     { files: ['src/**'], languageOptions: { globals: globals.browser } },

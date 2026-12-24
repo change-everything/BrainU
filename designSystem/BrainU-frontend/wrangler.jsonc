@@ -1,0 +1,11 @@
+{
+  // 把静态演示放到 Cloudflare Workers，见 docs/deploy.md 的“部署到 Cloudflare”
+  "name": "brainu-demo",
+  "compatibility_date": "2026-12-01",
+  // 部署到自己的账号时，换成自己的域名，或者删掉这一项，改用 workers.dev 的网址
+  "routes": [{ "pattern": "brainu.yottaprism.com", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist-demo",
+    "not_found_handling": "single-page-application"
+  }
+}

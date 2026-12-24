@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { useStats } from '@/util/caseStats'
+import { demo } from '@/util/demo'
 import { formatDate, formatGender } from '@/util/format'
 import { formatVolume } from '@/util/regions'
 
@@ -25,7 +26,7 @@ const volume = pick => (stats.value ? formatVolume(pick(stats.value)) : statsErr
     <td class="opt-col">{{ formatDate(patient.updateTime) }}</td>
     <td class="mid-col">{{ patient.handleByName }}</td>
     <td class="end" @click.stop>
-      <DropdownMenuRoot :modal="false">
+      <DropdownMenuRoot v-if="!demo" :modal="false">
         <DropdownMenuTrigger as-child><AppButton kind="ghost" size="s" icon="more" :aria-label="patient.patientName + '的更多操作'" /></DropdownMenuTrigger>
         <DropdownMenuPortal>
           <DropdownMenuContent class="pop" align="end" :side-offset="4" :collision-padding="12">

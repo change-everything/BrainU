@@ -6,6 +6,7 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import BrandMark from '@/components/BrandMark.vue'
 import { login } from '@/api/auth'
 import { setToken } from '@/util/auth'
+import { demo } from '@/util/demo'
 import { theme } from '@/util/theme'
 
 const route = useRoute()
@@ -17,6 +18,11 @@ const error = ref('')
 const wrong = ref('') // 哪一栏有问题
 const inputs = { username: ref(null), password: ref(null) }
 const { username: usernameInput, password: passwordInput } = inputs
+
+// 演示模式直接填好默认账号，点登录就能进去
+watch(demo, account => {
+  if (account && !form.username && !form.password) Object.assign(form, { username: account.username, password: account.password })
+}, { immediate: true })
 
 function clear() {
   error.value = wrong.value = ''

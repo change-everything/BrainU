@@ -19,6 +19,7 @@ import PatientEditor from './PatientEditor.vue'
 import PendingRow from './PendingRow.vue'
 import { deletePatient, listPatientIsHeadle, listPatientNotHeadle } from '@/api/patient'
 import { remember } from '@/util/cases'
+import { demo } from '@/util/demo'
 import { doctors } from '@/util/doctors'
 import { confirm, toast } from '@/util/feedback'
 import { segmentJob } from '@/util/segmentJob'
@@ -121,7 +122,7 @@ async function remove({ id, patientName }) {
       <h1 class="t1">病例</h1>
       <AppInput v-model="query.patientName" class="search" type="search" icon="search" placeholder="姓名" aria-label="按姓名查找" />
       <AppSelect v-if="tab === 'done'" v-model="query.handleBy" class="pickone" placeholder="全部医生" clearable :options="doctorOptions" />
-      <AppButton kind="primary" icon="upload" @click="router.push('/import')">导入影像</AppButton>
+      <AppButton v-if="!demo" kind="primary" icon="upload" @click="router.push('/import')">导入影像</AppButton>
     </header>
     <div class="tabs-row">
       <AppSegment class="tabs" :model-value="tab" label="病例状态" :options="[{ value: 'done', label: '已分割', count: counts.done }, { value: 'pending', label: '待分割', count: counts.pending }]"

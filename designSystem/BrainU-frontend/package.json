@@ -10,6 +10,8 @@
     "serve": "vite",
     "mock": "vite --mode mock",
     "build": "vite build",
+    "build:demo": "vite build --mode demo",
+    "deploy:demo": "npm run build:demo && npx wrangler@4 deploy",
     "preview": "vite preview",
     "lint": "eslint ."
   },

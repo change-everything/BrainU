@@ -33,7 +33,10 @@ def verify_password(password, stored):
 
 @lru_cache
 def _secret():
-    return get_settings().brainu_jwt_secret or secrets.token_hex(32)
+    settings = get_settings()
+    if settings.brainu_demo:  # 演示账号是公开的，它的凭证不能在用同一个密钥的正式环境里生效
+        return secrets.token_hex(32)
+    return settings.brainu_jwt_secret or secrets.token_hex(32)
 
 
 def create_token(doctor_id):

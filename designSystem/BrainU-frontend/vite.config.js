@@ -17,10 +17,19 @@ const mockServer = () => ({
     }
 })
 
+// 静态演示放到 Cloudflare 时，文件名带哈希的内容可以一直缓存
+const cacheRules = () => ({
+    name: 'brainu-cache-rules',
+    generateBundle() {
+        this.emitFile({ type: 'asset', fileName: '_headers', source: '/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n' })
+    }
+})
+
 export default defineConfig(({ mode }) => {
     const useMock = mode === 'mock'
+    const isDemo = mode === 'demo' // 不需要后端的静态演示，见 src/demo/backend.js
     return {
-        plugins: [vue(), tailwindcss(), useMock && mockServer()],
+        plugins: [vue(), tailwindcss(), useMock && mockServer(), isDemo && cacheRules()],
         resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
         assetsInclude: ['**/*.bin'],
         server: {
@@ -30,6 +39,7 @@ export default defineConfig(({ mode }) => {
             proxy: useMock ? undefined : { '/api': { target: api, changeOrigin: true, rewrite: path => path.replace(/^\/api/, '') } }
         },
         build: {
+            outDir: isDemo ? 'dist-demo' : 'dist',
             chunkSizeWarningLimit: 700, // Three.js 单独成块，只在登录页的背景和 3D 模型里用到
             rolldownOptions: {
                 output: {

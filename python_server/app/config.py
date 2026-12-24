@@ -2,7 +2,8 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import ValidationError, field_validator
+from pydantic import Field, ValidationError, field_validator
+from pydantic_core import PydanticCustomError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -12,11 +13,14 @@ ROOT = Path(__file__).resolve().parent.parent
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore", hide_input_in_errors=True)
 
+    # 演示模式，见 demo.py。放在最前面，检查 MySQL 的配置时要用
+    brainu_demo: bool = False
+
     mysql_host: str = "127.0.0.1"
     mysql_port: int = 3306
     mysql_database: str = "brainu_db"
-    mysql_user: str
-    mysql_password: str
+    mysql_user: str | None = Field(None, validate_default=True)
+    mysql_password: str | None = Field(None, validate_default=True)
 
     # 影像、分割结果和切片都存在这里
     brainu_upload_dir: Path = Path("uploads")
@@ -26,6 +30,13 @@ class Settings(BaseSettings):
     brainu_device: str = "auto"
     # 去颅骨模型的文件夹，只有导入 DICOM 时用到，用 python -m app.hdbet 下载
     brainu_hdbet_dir: Path = Path("models/hd-bet")
+
+    @field_validator("mysql_user", "mysql_password")
+    @classmethod
+    def needed_unless_demo(cls, value, info):
+        if value is None and not info.data.get("brainu_demo"):
+            raise PydanticCustomError("missing", "没有设置")
+        return value
 
     @field_validator("brainu_jwt_secret")
     @classmethod
@@ -41,6 +52,8 @@ class Settings(BaseSettings):
 
     @property
     def database_url(self):
+        if self.brainu_demo:  # 演示的数据只在后端运行时存在，命令行工具不能用
+            raise SystemExit("现在是演示模式，不使用 MySQL。请先关掉 BRAINU_DEMO")
         return URL.create("mysql+pymysql", self.mysql_user, self.mysql_password, self.mysql_host, self.mysql_port,
                           self.mysql_database, {"charset": "utf8mb4"})
 

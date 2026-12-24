@@ -6,6 +6,24 @@
       "runtimeExecutable": "bash",
       "runtimeArgs": ["-c", "cd designSystem/BrainU-frontend && { [ -s ~/.nvm/nvm.sh ] && . ~/.nvm/nvm.sh && nvm use; npm run mock; }"],
       "port": 28088
+    },
+    {
+      "name": "brainu-frontend",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd designSystem/BrainU-frontend && { [ -s ~/.nvm/nvm.sh ] && . ~/.nvm/nvm.sh && nvm use; npm run serve; }"],
+      "port": 28088
+    },
+    {
+      "name": "brainu-cloudflare-demo",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd designSystem/BrainU-frontend && { [ -s ~/.nvm/nvm.sh ] && . ~/.nvm/nvm.sh && nvm use; npm run build:demo && npx --yes wrangler@4 dev --port 8787; }"],
+      "port": 8787
+    },
+    {
+      "name": "brainu-demo-backend",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd python_server && BRAINU_DEMO=true exec .venv/bin/python -m uvicorn app.main:app --port 8000"],
+      "port": 8000
     }
   ]
 }

@@ -46,6 +46,9 @@ export default function mock(app) {
     const wait = ms => (req, res, next) => setTimeout(next, ms)
     app.use('/api', wait(180))
 
+    // BRAINU_DEMO=true npm run mock：预览演示模式
+    app.get('/api/config', (req, res) => res.json(ok({ demo: process.env.BRAINU_DEMO === 'true' ? { username: '100001', password: 'brainu-demo' } : null })))
+
     app.post('/api/auth/login', json, (req, res) => {
         const doctor = doctors.find(d => String(d.doctorId) === req.body.username)
         if (!doctor || req.body.password === '000000') return res.json({ code: 10001, msg: '登录失败', data: null })

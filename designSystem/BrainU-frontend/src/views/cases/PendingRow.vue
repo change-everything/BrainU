@@ -2,6 +2,7 @@
 // 待分割列表里的一行，正在分割时显示做到第几步
 import { computed } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import { demo } from '@/util/demo'
 import { formatDate, formatGender } from '@/util/format'
 import { segmentJob, startSegment, stepsOf } from '@/util/segmentJob'
 
@@ -26,7 +27,7 @@ const step = computed(() => steps.value.findIndex(({ stage }) => stage === segme
     </td>
     <td class="end"><div>
       <AppButton v-if="status !== 'running'" size="s" :disabled="segmentJob.status === 'running'" @click="startSegment(patient)">{{ status === 'failed' ? '重试' : '开始分割' }}</AppButton>
-      <AppButton kind="ghost" size="s" icon="edit" :aria-label="'修改' + patient.patientName + '的信息'" title="修改信息" @click="emit('edit')" />
+      <AppButton v-if="!demo" kind="ghost" size="s" icon="edit" :aria-label="'修改' + patient.patientName + '的信息'" title="修改信息" @click="emit('edit')" />
     </div></td>
   </tr>
 </template>
